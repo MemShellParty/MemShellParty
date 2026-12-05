@@ -2,6 +2,7 @@ package com.reajason.javaweb.desktop.memshell.service;
 
 import com.reajason.javaweb.desktop.memshell.model.DesktopProbeShellGenerateResult;
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.memshell.PackerRegistry;
 import com.reajason.javaweb.memshell.config.ObfuscationConfig;
 import com.reajason.javaweb.packer.Packer;
@@ -15,6 +16,10 @@ import com.reajason.javaweb.probe.config.ProbeConfig;
 import com.reajason.javaweb.probe.config.ProbeContentConfig;
 import com.reajason.javaweb.probe.config.ResponseConfig;
 import com.reajason.javaweb.probe.config.SleepConfig;
+import com.reajason.javaweb.probe.config.SleepRule;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 探测马进程内生成 + 打包，流程对齐 boot 端 GenerationService.generateProbeShell。
@@ -65,10 +70,11 @@ public class ProbeGenerationService {
                     .build();
         }
         if (ProbeMethod.Sleep.equals(method)) {
-            return SleepConfig.builder()
-                    .seconds(parseInt(s.getSeconds(), 5))
-                    .server(blankToNull(s.getSleepServer()))
-                    .build();
+            List<SleepRule> rules = new ArrayList<SleepRule>();
+            for (SleepRuleFormState rule : s.getSleepRules()) {
+                rules.add(new SleepRule(blankToNull(rule.getServer()), parseInt(rule.getSeconds(), 0)));
+            }
+            return SleepConfig.builder().sleepRules(rules).build();
         }
         if (ProbeMethod.ResponseBody.equals(method)) {
             return ResponseConfig.builder()

@@ -48,13 +48,16 @@ public class ProbeShellHelper implements IHelper {
                 "探测内容：ResponseBody/ResponseHeader 支持 Server/Command/Bytecode/ScriptEngine/Filter，DNSLog 支持 JDK/Server，Sleep 支持 Server；"
                         + "留空取当前探测方式的首个可用项，换探测方式后旧值不可用会自动回落"));
         args.add(Args.arg(pluginHelper, "server", "",
-                "目标服务（ResponseBody/ResponseHeader 与 Sleep 用），如 Tomcat / Jetty / Undertow / SpringWebFlux"));
+                "目标服务（ResponseBody/ResponseHeader 用），如 Tomcat / Jetty / Undertow / SpringWebFlux"));
         args.add(Args.arg(pluginHelper, "host", "",
                 "DNSLog 域名（DNSLog 方式必填），如 xxx.dnslog.cn"));
+        args.add(Args.arg(pluginHelper, "sleepRules", "",
+                "Sleep 有序休眠规则，格式：服务:秒数，多项用英文逗号分隔，如 Tomcat:5,Jetty:10,BES:15,TongWeb:20；"
+                        + "按顺序匹配，首条命中后停止；与旧参数 sleepServer/seconds 互斥"));
         args.add(Args.arg(pluginHelper, "seconds", "",
-                "Sleep 延时秒数（Sleep 方式，需大于 0），留空默认 5"));
+                "旧版 Sleep 单规则延时秒数（需大于 0），留空默认 5；与 sleepRules 互斥"));
         args.add(Args.arg(pluginHelper, "sleepServer", "",
-                "Sleep 方式的休眠服务，留空默认 Tomcat"));
+                "旧版 Sleep 单规则休眠服务，留空默认 Tomcat；与 sleepRules 互斥"));
         args.add(Args.arg(pluginHelper, "reqParamName", "",
                 "ResponseBody/ResponseHeader 回显参数名，留空随机（结果里会打印实际取值）"));
         args.add(Args.arg(pluginHelper, "commandTemplate", "",
@@ -71,7 +74,7 @@ public class ProbeShellHelper implements IHelper {
                 "Args 文本框里一行一个「参数名=值」（如 probeMethod=DNSLog、host=xxx.dnslog.cn），只写要改的；"
                         + "上面已按默认值预填常用参数，点 Generate 执行，结果在下方 Result。"
                         + "随机出来的回显参数名/类名会打印在结果里；"
-                        + "「?」可查看全部参数与说明，可选参数：probeContent、server、host、seconds、sleepServer、"
+                        + "「?」可查看全部参数与说明，可选参数：probeContent、server、host、sleepRules、seconds、sleepServer、"
                         + "reqParamName、commandTemplate、respHeaderName、shellClassName、targetJdkVersion、debug。"
                         + "可选值目录见「使用帮助」页签。");
     }

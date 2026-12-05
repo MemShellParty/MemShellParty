@@ -3,13 +3,20 @@ import type { ShellToolConfigEntry } from "@/types/memshell";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type MemShellFormSchema, memShellFormSchema } from "@/types/schema";
+import {
+  type MemShellFormSchema,
+  memShellFormSchema,
+  type ProbeShellFormSchema,
+  probeShellFormSchema,
+} from "@/types/schema";
 import {
   generateShareableUrl,
   missingRequiredRemoteFields,
+  normalizeProbeFormValues,
   restoreMemShellFormValues,
   sanitizeMemShellHistoryValues,
   transformToPostData,
+  transformToProbePostData,
 } from "@/utils/transformer";
 
 function memShellValues(overrides: Record<string, unknown> = {}): MemShellFormSchema {
@@ -188,4 +195,85 @@ test("history sanitizing preserves a same-named ordinary field on the current to
     configs,
   );
   assert.equal((sanitized as Record<string, unknown>).profile, "ordinary-current-value");
+});
+
+function probeValues(overrides: Record<string, unknown> = {}): ProbeShellFormSchema {
+  return {
+    probeMethod: "Sleep",
+    probeContent: "Server",
+    packingMethod: "DefaultBase64",
+    sleepRules: [{ server: "Tomcat", sleepSeconds: 5 }],
+    ...overrides,
+  };
+}
+
+test("probe transformation submits ordered sleep rules without legacy fields", () => {
+  const { probeContentConfig } = transformToProbePostData(
+    probeValues({
+      sleepRules: [
+        { server: "Tomcat", sleepSeconds: 5 },
+        { server: "Jetty", sleepSeconds: 10 },
+        { server: "BES", sleepSeconds: 15 },
+        { server: "TongWeb", sleepSeconds: 20 },
+      ],
+      sleepServer: "Tomcat",
+      seconds: 5,
+    }),
+  );
+
+  assert.deepEqual(probeContentConfig.sleepRules, [
+    { server: "Tomcat", sleepSeconds: 5 },
+    { server: "Jetty", sleepSeconds: 10 },
+    { server: "BES", sleepSeconds: 15 },
+    { server: "TongWeb", sleepSeconds: 20 },
+  ]);
+  assert.equal("sleepServer" in probeContentConfig, false);
+  assert.equal("seconds" in probeContentConfig, false);
+});
+
+test("probe history restore migrates legacy values without mutating the record", () => {
+  const historical = probeValues({ sleepRules: undefined, sleepServer: "Jetty", seconds: 10 });
+  const restored = normalizeProbeFormValues(historical);
+
+  assert.deepEqual(restored.sleepRules, [{ server: "Jetty", sleepSeconds: 10 }]);
+  assert.equal(historical.sleepRules, undefined);
+  assert.deepEqual(normalizeProbeFormValues(probeValues({ sleepRules: undefined })).sleepRules, [
+    { server: "Tomcat", sleepSeconds: 5 },
+  ]);
+});
+
+test("probe schema validates sleep rule presence, values and uniqueness", async () => {
+  await probeShellFormSchema.validate(
+    probeValues({
+      sleepRules: [
+        { server: "Tomcat", sleepSeconds: 5 },
+        { server: "Jetty", sleepSeconds: 10 },
+      ],
+    }),
+  );
+
+  await assert.rejects(probeShellFormSchema.validate(probeValues({ sleepRules: [] })), {
+    path: "sleepRules",
+  });
+  await assert.rejects(
+    probeShellFormSchema.validate(
+      probeValues({
+        sleepRules: [
+          { server: "Tomcat", sleepSeconds: 5 },
+          { server: "Tomcat", sleepSeconds: 10 },
+        ],
+      }),
+    ),
+    { path: "sleepRules[1].server" },
+  );
+  await assert.rejects(
+    probeShellFormSchema.validate(probeValues({ sleepRules: [{ server: " ", sleepSeconds: 5 }] })),
+    { path: "sleepRules[0].server" },
+  );
+  await assert.rejects(
+    probeShellFormSchema.validate(
+      probeValues({ sleepRules: [{ server: "Tomcat", sleepSeconds: 0 }] }),
+    ),
+    { path: "sleepRules[0].sleepSeconds" },
+  );
 });

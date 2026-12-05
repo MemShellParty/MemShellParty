@@ -18,6 +18,7 @@ import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,6 +61,82 @@ class ProbeShellGeneratorControllerTest {
                 .probeContent(ProbeContent.Bytecode)
                 .build());
         assertRejectedWith(request, "probeContentConfig");
+    }
+
+    @Test
+    void sleepProbeAcceptsMultipleOrderedRules() throws Exception {
+        Map<String, Object> body = Map.of(
+                "probeConfig", Map.of("probeMethod", "Sleep", "probeContent", "Server"),
+                "probeContentConfig", Map.of("sleepRules", List.of(
+                        Map.of("server", "Tomcat", "sleepSeconds", 5),
+                        Map.of("server", "Jetty", "sleepSeconds", 10),
+                        Map.of("server", "BES", "sleepSeconds", 15),
+                        Map.of("server", "TongWeb", "sleepSeconds", 20))),
+                "packer", Packers.DefaultBase64);
+
+        ResponseEntity<String> response = restClient.post()
+                .uri("/api/probe/generate")
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        JsonNode result = new ObjectMapper().readTree(response.getBody());
+        JsonNode rules = result.at("/probeShellResult/probeContentConfig/sleepRules");
+        assertEquals(4, rules.size());
+        assertEquals("Tomcat", rules.get(0).get("server").asText());
+        assertEquals(5, rules.get(0).get("sleepSeconds").asInt());
+        assertEquals("TongWeb", rules.get(3).get("server").asText());
+        assertEquals(20, rules.get(3).get("sleepSeconds").asInt());
+    }
+
+    @Test
+    void legacySleepProbeRequestIsNormalizedToOneRule() throws Exception {
+        Map<String, Object> body = Map.of(
+                "probeConfig", Map.of("probeMethod", "Sleep", "probeContent", "Server"),
+                "probeContentConfig", Map.of("sleepServer", "Tomcat", "seconds", 5),
+                "packer", Packers.DefaultBase64);
+
+        ResponseEntity<String> response = restClient.post()
+                .uri("/api/probe/generate")
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        JsonNode rules = new ObjectMapper().readTree(response.getBody())
+                .at("/probeShellResult/probeContentConfig/sleepRules");
+        assertEquals(1, rules.size());
+        assertEquals("Tomcat", rules.get(0).get("server").asText());
+        assertEquals(5, rules.get(0).get("sleepSeconds").asInt());
+    }
+
+    @Test
+    void invalidSleepRuleRequestsAreRejected() {
+        assertSleepRulesRejected(Map.of("sleepRules", List.of()), "at least one");
+        assertSleepRulesRejected(Map.of("sleepRules", List.of(
+                Map.of("server", "Tomcat", "sleepSeconds", 5),
+                Map.of("server", "Tomcat", "sleepSeconds", 10))), "duplicate");
+        assertSleepRulesRejected(Map.of(
+                "sleepRules", List.of(Map.of("server", "Tomcat", "sleepSeconds", 5)),
+                "sleepServer", "Jetty", "seconds", 10), "must not mix");
+        assertSleepRulesRejected(Map.of("sleepRules", List.of(Map.of("server", "Tomcat"))), "sleepSeconds");
+        assertSleepRulesRejected(Map.of("sleepRules", List.of(Map.of(
+                "server", "Tomcat", "sleepSeconds", 0))), "sleepSeconds");
+    }
+
+    private void assertSleepRulesRejected(Map<String, Object> contentConfig, String expectedMessage) {
+        RestClientResponseException exception = assertThrows(RestClientResponseException.class,
+                () -> restClient.post()
+                        .uri("/api/probe/generate")
+                        .body(Map.of(
+                                "probeConfig", Map.of("probeMethod", "Sleep", "probeContent", "Server"),
+                                "probeContentConfig", contentConfig))
+                        .retrieve()
+                        .toEntity(ProbeShellGenerateResponse.class));
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertTrue(exception.getResponseBodyAsString().contains(expectedMessage),
+                exception.getResponseBodyAsString());
     }
 
     @Test

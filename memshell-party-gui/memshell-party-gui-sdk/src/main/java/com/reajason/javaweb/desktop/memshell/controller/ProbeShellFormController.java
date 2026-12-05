@@ -1,6 +1,7 @@
 package com.reajason.javaweb.desktop.memshell.controller;
 
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.service.ProbeConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.ProbeShellValidator;
@@ -90,8 +91,7 @@ public class ProbeShellFormController {
             return;
         }
         state.setProbeMethod(method);
-        state.setSleepServer("Tomcat");
-        state.setSeconds("5");
+        state.resetSleepRules();
         ensureProbeContentValid();
     }
 
@@ -133,6 +133,44 @@ public class ProbeShellFormController {
 
     public void setSeconds(String v) {
         state.setSeconds(v);
+    }
+
+    public void setSleepRules(List<SleepRuleFormState> rules) {
+        state.setSleepRules(rules);
+    }
+
+    public void addSleepRule() {
+        String server = "Tomcat";
+        for (String candidate : getSleepServers()) {
+            boolean used = false;
+            for (SleepRuleFormState rule : state.getSleepRules()) {
+                if (candidate.equals(rule.getServer())) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) {
+                server = candidate;
+                break;
+            }
+        }
+        state.addSleepRule(server, "5");
+    }
+
+    public void removeSleepRule(int index) {
+        state.removeSleepRule(index);
+    }
+
+    public void moveSleepRule(int index, int offset) {
+        state.moveSleepRule(index, offset);
+    }
+
+    public void updateSleepRuleServer(int index, String server) {
+        state.updateSleepRuleServer(index, server);
+    }
+
+    public void updateSleepRuleSeconds(int index, String seconds) {
+        state.updateSleepRuleSeconds(index, seconds);
     }
 
     public void setShellClassName(String v) {

@@ -10,6 +10,7 @@ import com.reajason.javaweb.probe.config.ProbeConfig;
 import com.reajason.javaweb.probe.config.ProbeContentConfig;
 import com.reajason.javaweb.probe.config.ResponseConfig;
 import com.reajason.javaweb.probe.config.SleepConfig;
+import com.reajason.javaweb.probe.config.SleepRule;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.JLabel;
@@ -17,6 +18,8 @@ import javax.swing.JPanel;
 import java.awt.Cursor;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 探测马生成结果基本信息：摘要行（label: value 对），值可点击复制。
@@ -63,8 +66,11 @@ public class ProbeBasicInfoPanel extends JPanel {
             row("DNSLog 域名", ((DnsLogConfig) contentConfig).getHost());
         } else if (contentConfig instanceof SleepConfig) {
             SleepConfig c = (SleepConfig) contentConfig;
-            row("休眠服务", c.getServer());
-            row("休眠秒数", String.valueOf(c.getSeconds()));
+            List<String> rules = new ArrayList<String>();
+            for (SleepRule rule : c.getEffectiveSleepRules()) {
+                rules.add(rule.getServer() + "=" + rule.getSleepSeconds() + "s");
+            }
+            row("休眠规则", String.join(", ", rules));
         }
         row("探测马类名", r.getShellClassName() + " (" + r.getShellSize() + " bytes)", r.getShellClassName());
         content.revalidate();

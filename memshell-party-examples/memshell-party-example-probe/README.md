@@ -15,7 +15,7 @@ writer / filter probe / payload 模板都在 core 的 `probe.payload` 包里，�
 | `DnsLogProbe` | `DNSLog` | 目标出网探测 + 环境指纹外带（`ProbeContent.Server` 回传容器信息 / `JDK` 回传 JDK 信息） | 命中即向 `DnsLogConfig.host` 发起 DNS 查询 |
 | `ResponseBodyProbe` | `ResponseBody` | 不出网场景：命令执行结果直接写进 HTTP 响应体（`ProbeContent.Command`） | 命中即回显，`reqParamName` 为触发参数 |
 | `ResponseHeaderProbe` | `ResponseHeader` | 响应体不可用/被业务占用：结果只写进 HTTP 响应头，严格 header-only | 命中即回显，`reqParamName` 为触发参数；结果在 `respHeaderName` 指定的响应头 |
-| `SleepProbe` | `Sleep` | 无回显场景：注入点是否真实执行的时延验证 | 命中即睡眠 `seconds` 秒 |
+| `SleepProbe` | `Sleep` | 无回显场景：一次探测多个候选服务的时延验证 | 首条命中的 `sleepRules` 规则睡眠对应 `sleepSeconds` 秒 |
 
 ## 怎么生成
 

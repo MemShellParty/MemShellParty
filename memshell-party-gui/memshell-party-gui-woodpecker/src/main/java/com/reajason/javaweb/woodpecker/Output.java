@@ -11,7 +11,11 @@ import com.reajason.javaweb.probe.config.ProbeConfig;
 import com.reajason.javaweb.probe.config.ProbeContentConfig;
 import com.reajason.javaweb.probe.config.ResponseConfig;
 import com.reajason.javaweb.probe.config.SleepConfig;
+import com.reajason.javaweb.probe.config.SleepRule;
 import me.gv7.woodpecker.plugin.IResultOutput;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 结果文本输出：信息行带 {@code [+]}/{@code [*]} 前缀，打包产物用 {@code rawPrintln} 原样输出，
@@ -78,7 +82,11 @@ final class Output {
             info(output, "DNSLog 域名: " + ((DnsLogConfig) contentConfig).getHost());
         } else if (contentConfig instanceof SleepConfig) {
             SleepConfig sleepConfig = (SleepConfig) contentConfig;
-            info(output, "休眠服务: " + sleepConfig.getServer() + "，秒数: " + sleepConfig.getSeconds());
+            List<String> rules = new ArrayList<String>();
+            for (SleepRule rule : sleepConfig.getEffectiveSleepRules()) {
+                rules.add(rule.getServer() + "=" + rule.getSleepSeconds() + "s");
+            }
+            info(output, "休眠规则: " + String.join(", ", rules));
         } else if (contentConfig instanceof ResponseConfig) {
             ResponseConfig responseConfig = (ResponseConfig) contentConfig;
             info(output, "目标服务: " + responseConfig.getServer());

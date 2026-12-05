@@ -25,7 +25,7 @@ import {
 } from "@/types/schema";
 import { fetchJson } from "@/utils/fetch-json";
 import { preserveCurrentQuery } from "@/utils/preserve-query";
-import { transformToProbePostData } from "@/utils/transformer";
+import { normalizeProbeFormValues, transformToProbePostData } from "@/utils/transformer";
 
 export default function ProbeShellGenerator() {
   const serversQuery = useQuery<string[]>({
@@ -51,8 +51,7 @@ export default function ProbeShellGenerator() {
       host: "",
       server: "Unknown",
       reqParamName: "",
-      seconds: 5,
-      sleepServer: "Tomcat",
+      sleepRules: [{ server: "Tomcat", sleepSeconds: 5 }],
       debug: false,
       byPassJavaModule: false,
       lambdaSuffix: false,
@@ -82,7 +81,7 @@ export default function ProbeShellGenerator() {
   const applyRecord = useCallback(
     (record: ProbeGenerationRecord) => {
       restoreGuardRef.current = true;
-      form.reset(record.formValues, { keepDefaultValues: true });
+      form.reset(normalizeProbeFormValues(record.formValues), { keepDefaultValues: true });
       setGenerateResult(record.result);
       setPackResult(record.packResult);
       setPackMethod(record.packMethod);

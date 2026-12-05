@@ -1,5 +1,9 @@
 package com.reajason.javaweb.desktop.memshell.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * 探测马生成器表单状态，字段与 web 端 ProbeShellFormSchema 对齐。
  */
@@ -23,11 +27,14 @@ public class ProbeShellFormState {
     private String respHeaderName = "";
     // DNSLog：域名
     private String host = "";
-    // Sleep：候选服务 + 休眠秒数（文本框友好，生成时转 int）
-    private String sleepServer = "Tomcat";
-    private String seconds = "5";
+    // Sleep：有序服务/秒数规则；秒数保留文本以便显示行内校验错误
+    private final List<SleepRuleFormState> sleepRules = new ArrayList<SleepRuleFormState>();
 
     private String packingMethod = "";
+
+    public ProbeShellFormState() {
+        resetSleepRules();
+    }
 
     public ProbeShellFormState copy() {
         ProbeShellFormState c = new ProbeShellFormState();
@@ -47,8 +54,10 @@ public class ProbeShellFormState {
         c.commandTemplate = commandTemplate;
         c.respHeaderName = respHeaderName;
         c.host = host;
-        c.sleepServer = sleepServer;
-        c.seconds = seconds;
+        c.sleepRules.clear();
+        for (SleepRuleFormState rule : sleepRules) {
+            c.sleepRules.add(rule.copy());
+        }
         c.packingMethod = packingMethod;
         return c;
     }
@@ -181,20 +190,92 @@ public class ProbeShellFormState {
         this.host = host;
     }
 
+    public List<SleepRuleFormState> getSleepRules() {
+        return Collections.unmodifiableList(sleepRules);
+    }
+
+    public void setSleepRules(List<SleepRuleFormState> rules) {
+        sleepRules.clear();
+        if (rules != null) {
+            for (SleepRuleFormState rule : rules) {
+                sleepRules.add(rule == null ? new SleepRuleFormState(null, null) : rule.copy());
+            }
+        }
+    }
+
+    public void resetSleepRules() {
+        sleepRules.clear();
+        sleepRules.add(new SleepRuleFormState());
+    }
+
+    public void addSleepRule(String server, String seconds) {
+        sleepRules.add(new SleepRuleFormState(server, seconds));
+    }
+
+    public void removeSleepRule(int index) {
+        if (index >= 0 && index < sleepRules.size()) {
+            sleepRules.remove(index);
+        }
+    }
+
+    public void moveSleepRule(int index, int offset) {
+        int target = index + offset;
+        if (index < 0 || index >= sleepRules.size() || target < 0 || target >= sleepRules.size()) {
+            return;
+        }
+        SleepRuleFormState rule = sleepRules.remove(index);
+        sleepRules.add(target, rule);
+    }
+
+    public void updateSleepRuleServer(int index, String server) {
+        if (index >= 0 && index < sleepRules.size()) {
+            sleepRules.get(index).setServer(server);
+        }
+    }
+
+    public void updateSleepRuleSeconds(int index, String seconds) {
+        if (index >= 0 && index < sleepRules.size()) {
+            sleepRules.get(index).setSeconds(seconds);
+        }
+    }
+
+    /**
+     * @deprecated 使用 {@link #getSleepRules()}；旧单规则调用读写第一条。
+     */
+    @Deprecated
     public String getSleepServer() {
-        return sleepServer;
+        return firstSleepRule().getServer();
     }
 
+    /**
+     * @deprecated 使用 {@link #updateSleepRuleServer(int, String)}。
+     */
+    @Deprecated
     public void setSleepServer(String sleepServer) {
-        this.sleepServer = sleepServer;
+        firstSleepRule().setServer(sleepServer);
     }
 
+    /**
+     * @deprecated 使用 {@link #getSleepRules()}；旧单规则调用读写第一条。
+     */
+    @Deprecated
     public String getSeconds() {
-        return seconds;
+        return firstSleepRule().getSeconds();
     }
 
+    /**
+     * @deprecated 使用 {@link #updateSleepRuleSeconds(int, String)}。
+     */
+    @Deprecated
     public void setSeconds(String seconds) {
-        this.seconds = seconds;
+        firstSleepRule().setSeconds(seconds);
+    }
+
+    private SleepRuleFormState firstSleepRule() {
+        if (sleepRules.isEmpty()) {
+            sleepRules.add(new SleepRuleFormState());
+        }
+        return sleepRules.get(0);
     }
 
     public String getPackingMethod() {
