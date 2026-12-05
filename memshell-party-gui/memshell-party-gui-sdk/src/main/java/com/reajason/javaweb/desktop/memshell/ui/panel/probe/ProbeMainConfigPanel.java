@@ -2,6 +2,7 @@ package com.reajason.javaweb.desktop.memshell.ui.panel.probe;
 
 import com.reajason.javaweb.desktop.memshell.controller.ProbeShellFormController;
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.ui.ObfuscationOptionsDialog;
 import com.reajason.javaweb.desktop.memshell.ui.panel.VisibleCardLayout;
 import com.reajason.javaweb.desktop.memshell.util.SwingUiUtil;
@@ -9,14 +10,17 @@ import net.miginfocom.swing.MigLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import java.awt.Component;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,9 +39,7 @@ public class ProbeMainConfigPanel extends JPanel {
     private final JComboBox<String> targetJdkCombo = new JComboBox<String>();
     private final JComboBox<String> serverCombo = new JComboBox<String>();
     private final JComboBox<String> contentCombo = new JComboBox<String>();
-    private final JComboBox<String> sleepServerCombo = new JComboBox<String>();
     private final JTextField hostField = new JTextField();
-    private final JTextField secondsField = new JTextField();
     private final JTextField reqParamNameField = new JTextField();
     private final JTextField commandTemplateField = new JTextField();
     private final JTextField respHeaderNameField = new JTextField();
@@ -54,6 +56,9 @@ public class ProbeMainConfigPanel extends JPanel {
 
     private final JPanel methodCardPanel = new JPanel(new VisibleCardLayout());
     private final JPanel contentCardPanel = new JPanel(new VisibleCardLayout());
+    private final JPanel sleepRulesPanel = new JPanel(new MigLayout("insets 0, fillx, gapy 4, wrap 1", "[grow,fill]", "[]"));
+    private final JButton addSleepRuleButton = new JButton("+ 添加服务");
+    private final Map<String, JComponent> sleepRuleFields = new LinkedHashMap<String, JComponent>();
     private JPanel commandTemplateRow;
     private JPanel respHeaderNameRow;
 
@@ -66,16 +71,16 @@ public class ProbeMainConfigPanel extends JPanel {
         add(labeled("探测方式", methodCombo), "growx");
         add(labeled("JRE 版本", targetJdkCombo), "growx");
 
-        // 方式相关行（左列卡片）：ResponseBody/ResponseHeader → 目标服务；DNSLog → 域名；Sleep → 休眠服务
+        // 方式相关行（左列卡片）：ResponseBody/ResponseHeader → 目标服务；DNSLog → 域名
         methodCardPanel.add(labeled("目标服务", serverCombo), "ResponseBody");
         methodCardPanel.add(labeled("DNSLog 域名", hostField), "DNSLog");
-        methodCardPanel.add(labeled("休眠服务", sleepServerCombo), "Sleep");
+        methodCardPanel.add(new JPanel(), "Sleep");
         add(methodCardPanel, "growx");
         add(labeled("探测内容", contentCombo), "growx");
 
-        // 内容相关行（整行卡片）：参数名（+命令模板）/ 休眠秒数 / 无
+        // 内容相关行（整行卡片）：参数名（+命令模板）/ 有序 Sleep 规则 / 无
         contentCardPanel.add(buildParamCard(), "param");
-        contentCardPanel.add(labeled("休眠秒数", secondsField), "seconds");
+        contentCardPanel.add(sleepRulesPanel, "sleepRules");
         contentCardPanel.add(new JPanel(), "none");
         add(contentCardPanel, "span 2, growx, wrap");
 
@@ -117,7 +122,6 @@ public class ProbeMainConfigPanel extends JPanel {
         obfuscationCheck.setToolTipText("启用 class-obf 字节码混淆（STRONG 基线），勾选后可逐项覆盖参数");
 
         bindText(hostField, controller::setHost);
-        bindText(secondsField, controller::setSeconds);
         bindText(reqParamNameField, controller::setReqParamName);
         bindText(commandTemplateField, controller::setCommandTemplate);
         bindText(respHeaderNameField, controller::setRespHeaderName);
@@ -144,6 +148,12 @@ public class ProbeMainConfigPanel extends JPanel {
             }
         });
 
+        addSleepRuleButton.addActionListener(e -> {
+            if (updating) return;
+            SwingUiUtil.clearFieldError(addSleepRuleButton);
+            controller.addSleepRule();
+            refreshAll.run();
+        });
         methodCombo.addActionListener(e -> {
             if (updating) return;
             SwingUiUtil.clearFieldError(methodCombo);
@@ -167,12 +177,6 @@ public class ProbeMainConfigPanel extends JPanel {
             SwingUiUtil.clearFieldError(serverCombo);
             Object item = serverCombo.getSelectedItem();
             if (item != null) controller.setServer(String.valueOf(item));
-        });
-        sleepServerCombo.addActionListener(e -> {
-            if (updating) return;
-            SwingUiUtil.clearFieldError(sleepServerCombo);
-            Object item = sleepServerCombo.getSelectedItem();
-            if (item != null) controller.setSleepServer(String.valueOf(item));
         });
         targetJdkCombo.addActionListener(e -> {
             if (updating) return;
@@ -212,12 +216,10 @@ public class ProbeMainConfigPanel extends JPanel {
         try {
             setComboItems(methodCombo, controller.getProbeMethods(), s.getProbeMethod());
             setComboItems(serverCombo, controller.getResponseServers(), s.getServer());
-            setComboItems(sleepServerCombo, controller.getSleepServers(), s.getSleepServer());
             setComboItems(contentCombo, controller.getProbeContents(), s.getProbeContent());
             setJdkComboItems(s.getTargetJdkVersion());
 
             hostField.setText(s.getHost());
-            secondsField.setText(s.getSeconds());
             reqParamNameField.setText(s.getReqParamName());
             commandTemplateField.setText(s.getCommandTemplate());
             respHeaderNameField.setText(s.getRespHeaderName());
@@ -233,6 +235,7 @@ public class ProbeMainConfigPanel extends JPanel {
                 obfuscationOptionsArea.setText(s.getObfuscationOptions());
             }
             obfuscationOptionsRow.setVisible(s.isObfuscation());
+            refreshSleepRules(s);
 
             // ResponseHeader 与 ResponseBody 共用「目标服务」卡片
             String methodCard = "ResponseHeader".equals(s.getProbeMethod()) ? "ResponseBody" : s.getProbeMethod();
@@ -266,13 +269,81 @@ public class ProbeMainConfigPanel extends JPanel {
             return "none";
         }
         if ("Sleep".equals(method) && "Server".equals(content)) {
-            return "seconds";
+            return "sleepRules";
         }
         return "none";
     }
 
     private static boolean isResponseMethod(String method) {
         return "ResponseBody".equals(method) || "ResponseHeader".equals(method);
+    }
+
+    private void refreshSleepRules(ProbeShellFormState state) {
+        sleepRulesPanel.removeAll();
+        sleepRuleFields.clear();
+
+        JPanel heading = new JPanel(new MigLayout("insets 0, fillx", "[grow][]", "[]"));
+        heading.add(new JLabel("休眠探测规则（按顺序匹配，首条命中后停止）"), "growx");
+        heading.add(addSleepRuleButton);
+        sleepRulesPanel.add(heading, "growx, wrap");
+        addSleepRuleButton.setEnabled(state.getSleepRules().size() < controller.getSleepServers().size());
+
+        for (int i = 0; i < state.getSleepRules().size(); i++) {
+            final int index = i;
+            SleepRuleFormState rule = state.getSleepRules().get(i);
+            JComboBox<String> serverCombo = new JComboBox<String>();
+            setComboItems(serverCombo, controller.getSleepServers(), rule.getServer());
+            serverCombo.setToolTipText("识别结果包含该服务名时命中");
+            JTextField secondsField = new JTextField(rule.getSeconds(), 6);
+            secondsField.setToolTipText("命中后休眠秒数，必须为大于 0 的整数");
+            sleepRuleFields.put("sleepRules[" + i + "].server", serverCombo);
+            sleepRuleFields.put("sleepRules[" + i + "].seconds", secondsField);
+
+            serverCombo.addActionListener(e -> {
+                if (updating) return;
+                SwingUiUtil.clearFieldError(serverCombo);
+                Object item = serverCombo.getSelectedItem();
+                if (item != null) controller.updateSleepRuleServer(index, String.valueOf(item));
+            });
+            bindText(secondsField, value -> controller.updateSleepRuleSeconds(index, value));
+
+            JButton up = smallRuleButton("↑", "上移规则");
+            JButton down = smallRuleButton("↓", "下移规则");
+            JButton remove = smallRuleButton("删除", "删除该规则");
+            up.setEnabled(i > 0);
+            down.setEnabled(i < state.getSleepRules().size() - 1);
+            remove.setEnabled(state.getSleepRules().size() > 1);
+            up.addActionListener(e -> {
+                controller.moveSleepRule(index, -1);
+                refreshAll.run();
+            });
+            down.addActionListener(e -> {
+                controller.moveSleepRule(index, 1);
+                refreshAll.run();
+            });
+            remove.addActionListener(e -> {
+                controller.removeSleepRule(index);
+                refreshAll.run();
+            });
+
+            JPanel row = new JPanel(new MigLayout(
+                    "insets 0, fillx, gapx 6, gapy 2, wrap 5", "[grow,fill][90!][][][]", "[]"));
+            row.add(labeled("探测服务", serverCombo), "growx");
+            row.add(labeled("秒数", secondsField), "w 90!");
+            row.add(up, "aligny bottom");
+            row.add(down, "aligny bottom");
+            row.add(remove, "aligny bottom");
+            sleepRulesPanel.add(row, "growx, wrap");
+        }
+        sleepRulesPanel.revalidate();
+        sleepRulesPanel.repaint();
+    }
+
+    private static JButton smallRuleButton(String text, String tooltip) {
+        JButton button = new JButton(text);
+        button.setToolTipText(tooltip);
+        button.setMargin(new java.awt.Insets(2, 6, 2, 6));
+        return button;
     }
 
     /**
@@ -345,8 +416,10 @@ public class ProbeMainConfigPanel extends JPanel {
         applyError(errors, "server", serverCombo);
         applyError(errors, "respHeaderName", respHeaderNameField);
         applyError(errors, "host", hostField);
-        applyError(errors, "sleepServer", sleepServerCombo);
-        applyError(errors, "seconds", secondsField);
+        applyError(errors, "sleepRules", addSleepRuleButton);
+        for (Map.Entry<String, JComponent> entry : sleepRuleFields.entrySet()) {
+            applyError(errors, entry.getKey(), entry.getValue());
+        }
     }
 
     private void applyError(Map<String, String> errors, String field, JComponent component) {
@@ -365,8 +438,7 @@ public class ProbeMainConfigPanel extends JPanel {
         if ("server".equals(field)) return serverCombo;
         if ("respHeaderName".equals(field)) return respHeaderNameField;
         if ("host".equals(field)) return hostField;
-        if ("sleepServer".equals(field)) return sleepServerCombo;
-        if ("seconds".equals(field)) return secondsField;
-        return null;
+        if ("sleepRules".equals(field)) return addSleepRuleButton;
+        return sleepRuleFields.get(field);
     }
 }

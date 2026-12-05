@@ -1,6 +1,7 @@
 package com.reajason.javaweb.desktop.memshell.controller;
 
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.ProbeShellValidator;
 import com.reajason.javaweb.packer.PackerCategory;
@@ -75,6 +76,31 @@ class ProbeShellFormControllerTest {
         assertFalse(c.validate().isValid());
         c.setSeconds("3");
         assertTrue(c.validate().isValid());
+    }
+
+    @Test
+    void multipleSleepRulesValidateAndCopyIndependently() {
+        ProbeShellFormController c = newController();
+        c.setProbeMethod("Sleep");
+        c.addSleepRule();
+        c.updateSleepRuleServer(1, "Jetty");
+        c.updateSleepRuleSeconds(1, "10");
+
+        assertEquals(2, c.getState().getSleepRules().size());
+        assertTrue(c.validate().isValid());
+
+        ProbeShellFormState snapshot = c.getState().copy();
+        c.updateSleepRuleSeconds(1, "20");
+        assertEquals("10", snapshot.getSleepRules().get(1).getSeconds());
+
+        c.updateSleepRuleServer(1, "Tomcat");
+        assertTrue(c.validate().getFieldErrors().containsKey("sleepRules[1].server"));
+        c.updateSleepRuleServer(1, "Jetty");
+        c.updateSleepRuleSeconds(1, "abc");
+        assertTrue(c.validate().getFieldErrors().containsKey("sleepRules[1].seconds"));
+
+        c.setSleepRules(java.util.Collections.emptyList());
+        assertTrue(c.validate().getFieldErrors().containsKey("sleepRules"));
     }
 
     @Test

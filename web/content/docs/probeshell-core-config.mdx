@@ -41,14 +41,18 @@ description: 探测方式、探测内容、回显参数与字节码选项
 
 #### Sleep
 
-需要指定「探测服务」和「延迟时间（秒）」。构造方法中先识别服务类型，识别结果包含所填服务名时休眠指定秒数：
+通过有序「休眠规则」一次配置多个候选服务，每条规则包含「探测服务」和「延迟时间（秒）」。构造方法只识别一次服务类型，按规则顺序进行包含匹配，**首条命中的规则休眠对应秒数后立即结束**，不累加其他规则：
 
 ```text
-探测结果 SpringWebMvc,Tomcat 包含 Tomcat -> 休眠
-探测结果 Jetty 不包含 Tomcat -> 立即返回
+规则：Tomcat=5 秒、Jetty=10 秒、BES=15 秒、TongWeb=20 秒
+探测结果 SpringWebMvc,Tomcat -> 命中 Tomcat -> 休眠约 5 秒
+探测结果 Jetty -> 命中 Jetty -> 休眠约 10 秒
+探测结果 Undertow -> 未命中 -> 不主动休眠
 ```
 
-因此按响应耗时判断：明显变慢说明探测成功。秒数必须大于 0，默认 Tomcat / 5 秒。网络抖动、容器超时也可能拖慢响应，建议多次测量对比。
+因此一次生成、一次执行即可通过响应耗时区分多个候选服务。默认只有一条 Tomcat / 5 秒规则；至少保留一条，秒数必须大于 0，同一服务不能重复配置。若同时配置 `SpringWebMvc` 与 `Tomcat`，两者都可能命中带框架前缀的结果，此时由列表顺序决定。不同服务使用相同秒数时无法仅凭耗时区分，建议为自动判读配置不同且间隔足够的延迟。
+
+实际耗时还包含网络、调度和容器处理时间，判读时应测量正常请求基线，不要要求毫秒级精确相等。调用方的读取超时必须大于**最大规则延迟**并留出网络余量，否则命中较长规则可能表现为客户端超时。旧 SDK 的 `SleepConfig.server + seconds` 与旧 REST 的 `sleepServer + seconds` 仍按单条规则处理。
 
 ### 探测内容
 
@@ -111,7 +115,7 @@ ResponseBody / ResponseHeader 需要选择目标服务，生成器据此选择�
 | SpringWebMvc                      | SpringWebMvcWriter |                                  |
 | Struts2                           | Struts2Writer      | Server 探测返回 `Struts2,<容器>` |
 
-Sleep 的「探测服务」是另一组候选值：Tomcat、Jetty、Undertow、Resin、JBoss、GlassFish、BES、TongWeb、InforSuite、Apusic、SpringWebMvc、SpringWebFlux、Struts2、WebLogic、WebSphere。采用包含匹配，所以探测结果为 `SpringWebMvc,Tomcat` 时填 Tomcat 或 SpringWebMvc 都能命中。
+Sleep 的「探测服务」是另一组候选值：Tomcat、Jetty、Undertow、Resin、JBoss、GlassFish、BES、TongWeb、InforSuite、Apusic、SpringWebMvc、SpringWebFlux、Struts2、WebLogic、WebSphere。每条规则采用包含匹配，所以探测结果为 `SpringWebMvc,Tomcat` 时填 Tomcat 或 SpringWebMvc 都能命中；多条规则按列表顺序取第一条命中项。
 
 ### 回显参数
 
@@ -145,9 +149,9 @@ Sleep 的「探测服务」是另一组候选值：Tomcat、Jetty、Undertow、R
 
 仅 DNSLog 使用，填写 DNSLog 平台分配的域名（如 `xxx.dnslog.cn`）。生成的查询记录规则见上文 DNSLog 探测方式。
 
-#### 探测服务与延迟
+#### 休眠规则
 
-仅 Sleep 使用。「探测服务」填写要匹配的容器名，「延迟时间」为休眠秒数，必须大于 0。
+仅 Sleep 使用。每条规则包含「探测服务」与「延迟时间」：探测服务填写要匹配的容器或框架名，延迟时间为大于 0 的整数秒。可添加多条规则进行一次多候选探测；不能重复选择同一服务，首条命中后不会继续执行后续规则。REST/MCP 对应 `probeContentConfig.sleepRules`，每项结构为 `{"server":"Tomcat","sleepSeconds":5}`。
 
 ### 字节码选项
 

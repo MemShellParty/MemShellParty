@@ -114,6 +114,9 @@ public class CatalogHelper implements IHelper {
         }
         output.rawPrintln("ResponseBody/ResponseHeader 支持的服务端：" + String.join(", ", probeCatalog.getResponseServers()));
         output.rawPrintln("Sleep 支持的服务端：" + String.join(", ", probeCatalog.getSleepServers()));
+        output.rawPrintln("Sleep 有序规则 sleepRules：服务:秒数，多项用英文逗号分隔，"
+                + "如 Tomcat:5,Jetty:10,BES:15,TongWeb:20；按顺序匹配，首条命中后停止；"
+                + "与旧参数 sleepServer/seconds 互斥");
         output.rawPrintln("探测马可用打包方式："
                 + String.join(", ", packerNames(probeCatalog.getPackers())));
 
@@ -122,7 +125,7 @@ public class CatalogHelper implements IHelper {
                 + "urlPattern、shellClassName、injectorClassName、pass、key、paramName、template、headerName、headerValue、"
                 + "encryptor、implementationClass、shellClassBase64、shrink、staticInitialize、byPassJavaModule、"
                 + "lambdaSuffix、debug");
-        output.rawPrintln("探测马参数：probeMethod、probeContent、packingMethod、server、host、seconds、sleepServer、"
+        output.rawPrintln("探测马参数：probeMethod、probeContent、packingMethod、server、host、sleepRules、seconds、sleepServer、"
                 + "reqParamName、commandTemplate、respHeaderName、shellClassName、targetJdkVersion、shrink、"
                 + "staticInitialize、byPassJavaModule、lambdaSuffix、debug");
 
