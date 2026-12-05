@@ -73,6 +73,7 @@ export default function CodeViewer({
                 background: "#2f2f2f",
                 color: "#eee",
                 whiteSpace: wrapLongLines ? "pre-wrap" : "pre",
+                overflowWrap: wrapLongLines ? "break-word" : "normal",
               }}
             >
               {code}
