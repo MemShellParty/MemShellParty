@@ -421,9 +421,7 @@ export default function MainConfigPanel({
 
   const renderSleepSection = () => (
     <FieldSet className="gap-2">
-      <FieldLegend variant="label" className="mb-0">
-        {t("probeshell:sleepRules.title")}
-      </FieldLegend>
+      <FieldLegend className="sr-only">{t("probeshell:sleepRules.title")}</FieldLegend>
       <div className="grid grid-cols-[minmax(0,1fr)_6rem_auto] gap-x-2 gap-y-2">
         <div className="col-span-3 grid grid-cols-subgrid">
           <FieldLabel
