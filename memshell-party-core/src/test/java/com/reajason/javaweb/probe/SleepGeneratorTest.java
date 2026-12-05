@@ -81,6 +81,27 @@ class SleepGeneratorTest {
     }
 
     @Test
+    void staticInitializationDoesNotSleepTwice() throws Exception {
+        ProbeShellResult result = ProbeShellGenerator.generate(
+                ProbeConfig.builder()
+                        .probeMethod(ProbeMethod.Sleep)
+                        .probeContent(ProbeContent.Server)
+                        .shellClassName("com.example.StaticInitializeSleepProbe")
+                        .staticInitialize(true)
+                        .build(),
+                SleepConfig.builder()
+                        .sleepRules(Collections.singletonList(new SleepRule(Server.Unknown, 2)))
+                        .build());
+
+        long start = System.nanoTime();
+        instantiate(result);
+        long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
+
+        assertTrue(elapsedMillis >= 1_900L, "static initialization did not sleep: " + elapsedMillis + "ms");
+        assertTrue(elapsedMillis < 3_500L, "static initialization slept more than once: " + elapsedMillis + "ms");
+    }
+
+    @Test
     void invalidSleepRuleConfigsAreRejected() {
         assertAll(
                 () -> assertInvalid(SleepConfig.builder().build(), "at least one"),
