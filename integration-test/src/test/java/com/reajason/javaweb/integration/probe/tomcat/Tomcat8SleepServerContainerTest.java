@@ -19,6 +19,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 import static com.reajason.javaweb.integration.ContainerTool.getUrl;
@@ -73,6 +74,18 @@ public class Tomcat8SleepServerContainerTest {
         assertFalse(sleepDetectionIsOk(url, missConfig, Opcodes.V1_8) > 5_000_000_000L);
     }
 
+    @Test
+    void testStaticInitializationSleepsOnlyOnce() {
+        SleepConfig sleepConfig = SleepConfig.builder()
+                .sleepRules(Collections.singletonList(new SleepRule(Server.Tomcat, 5)))
+                .build();
+
+        long elapsed = sleepDetectionIsOk(getUrl(container), sleepConfig, Opcodes.V1_8, true);
+        assertTrue(elapsed > 5_000_000_000L, "Tomcat rule did not sleep: " + elapsed);
+        assertTrue(elapsed < 9_000_000_000L,
+                "Static initializer and constructor must not both sleep: " + elapsed);
+    }
+
     @SneakyThrows
     public static long sleepDetectionIsOk(String url, String server, int targetJreVersion) {
         SleepConfig legacyConfig = SleepConfig.builder()
@@ -84,11 +97,18 @@ public class Tomcat8SleepServerContainerTest {
 
     @SneakyThrows
     private static long sleepDetectionIsOk(String url, SleepConfig sleepConfig, int targetJreVersion) {
+        return sleepDetectionIsOk(url, sleepConfig, targetJreVersion, false);
+    }
+
+    @SneakyThrows
+    private static long sleepDetectionIsOk(
+            String url, SleepConfig sleepConfig, int targetJreVersion, boolean staticInitialize) {
         ProbeConfig probeConfig = ProbeConfig.builder()
                 .probeMethod(ProbeMethod.Sleep)
                 .probeContent(ProbeContent.Server)
                 .debug(true)
                 .shrink(true)
+                .staticInitialize(staticInitialize)
                 .targetJreVersion(targetJreVersion)
                 .build();
         ProbeShellResult probeResult = ProbeShellGenerator.generate(probeConfig, sleepConfig);
