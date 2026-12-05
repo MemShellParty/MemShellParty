@@ -8,14 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { BytecodeOptions } from "@/components/bytecode-config-card";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -118,13 +111,11 @@ export default function MainConfigPanel({
     remove: removeSleepRule,
   } = useFieldArray({ control: form.control, name: "sleepRules" });
   const selectedSleepServers = new Set(watchedSleepRules.map((rule) => rule?.server));
-  const sleepSecondCounts = new Map<number, number>();
-  for (const rule of watchedSleepRules) {
-    if (rule && Number.isFinite(rule.sleepSeconds)) {
-      sleepSecondCounts.set(rule.sleepSeconds, (sleepSecondCounts.get(rule.sleepSeconds) ?? 0) + 1);
-    }
-  }
-  const hasDuplicateSleepSeconds = [...sleepSecondCounts.values()].some((count) => count > 1);
+  const lastSleepSeconds = watchedSleepRules[watchedSleepRules.length - 1]?.sleepSeconds;
+  const nextSleepSeconds =
+    typeof lastSleepSeconds === "number" && Number.isFinite(lastSleepSeconds)
+      ? lastSleepSeconds + 5
+      : 5;
 
   const filteredOptions = useMemo(() => {
     const filterMap = {
@@ -433,7 +424,6 @@ export default function MainConfigPanel({
       <FieldLegend variant="label" className="mb-0">
         {t("probeshell:sleepRules.title")}
       </FieldLegend>
-      <FieldDescription>{t("probeshell:sleepRules.description")}</FieldDescription>
       <div className="grid grid-cols-[minmax(0,1fr)_6rem_auto] gap-x-2 gap-y-2">
         <div className="col-span-3 grid grid-cols-subgrid">
           <FieldLabel
@@ -533,7 +523,7 @@ export default function MainConfigPanel({
                         server:
                           MIDDLEWARE_OPTIONS.find(({ value }) => !selectedSleepServers.has(value))
                             ?.value ?? "Tomcat",
-                        sleepSeconds: 5,
+                        sleepSeconds: nextSleepSeconds,
                       })
                     }
                   >
@@ -558,9 +548,6 @@ export default function MainConfigPanel({
         })}
       </div>
       <FieldError errors={[form.formState.errors.sleepRules?.root]} />
-      {hasDuplicateSleepSeconds && (
-        <FieldDescription>{t("probeshell:sleepRules.sameSeconds")}</FieldDescription>
-      )}
     </FieldSet>
   );
 
