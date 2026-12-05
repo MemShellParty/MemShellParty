@@ -6,15 +6,25 @@ package com.reajason.javaweb.probe.payload.sleep;
  */
 public class SleepServer {
 
-    private static String server;
-    private static int seconds;
-    
+    private static String sleepRules;
+
     public SleepServer() {
         try {
-            // ServerProbe 可能返回 SpringWebMvc,Tomcat、Struts2,Tomcat 这类框架前缀拼接的类型，用 contains 命中容器类型
+            // ServerProbe 可能返回 SpringWebMvc,Tomcat、Struts2,Tomcat 这类框架前缀拼接的类型，用 contains 命中容器类型。
+            // 规则按用户配置顺序匹配，首条命中后结束，避免多个 contains 命中时累加休眠。
             String detected = getServer();
-            if (detected != null && detected.contains(server)) {
-                Thread.sleep(1000L * seconds);
+            if (detected != null && sleepRules != null) {
+                String[] rules = sleepRules.split("\u001e");
+                for (String rule : rules) {
+                    int separator = rule.lastIndexOf('\u001f');
+                    if (separator <= 0) {
+                        continue;
+                    }
+                    if (detected.contains(rule.substring(0, separator))) {
+                        Thread.sleep(1000L * Integer.parseInt(rule.substring(separator + 1)));
+                        break;
+                    }
+                }
             }
         } catch (Throwable ignored) {
         }

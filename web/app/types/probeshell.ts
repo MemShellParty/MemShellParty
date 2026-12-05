@@ -26,10 +26,16 @@ export interface ProbeConfig {
   obfuscation?: ObfuscationConfig;
 }
 
+export interface SleepRule {
+  server: string;
+  sleepSeconds: number;
+}
+
 export interface ProbeContentConfig {
   host?: string;
   seconds?: number;
   sleepServer?: string;
+  sleepRules?: SleepRule[];
   server?: string;
   reqParamName?: string;
   commandTemplate?: string;
@@ -41,8 +47,10 @@ export interface DNSLogConfig {
 }
 
 export interface SleepConfig {
-  server: string;
-  sleepServer: string;
+  /** New responses contain ordered rules; legacy history may only contain server + seconds. */
+  sleepRules?: SleepRule[];
+  server?: string;
+  seconds?: number;
 }
 
 export interface ResponseConfig {
@@ -65,6 +73,7 @@ export interface PayloadFormValues {
   respHeaderName?: string;
   sleepServer?: string;
   seconds?: number;
+  sleepRules: SleepRule[];
   packingMethod: string;
 }
 

@@ -1,14 +1,21 @@
 import type { PackerConfig } from "@/types/memshell";
 import type { ProbeShellFormSchema } from "@/types/schema";
 
-import { InfoIcon, PackageIcon, ServerIcon, Shuffle } from "lucide-react";
+import { InfoIcon, PackageIcon, Plus, ServerIcon, Shuffle, Trash2 } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Controller, type UseFormReturn } from "react-hook-form";
+import { Controller, useFieldArray, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
 import { BytecodeOptions } from "@/components/bytecode-config-card";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -71,9 +78,8 @@ const PROBE_METHOD_OPTIONS = [
 ] as const;
 
 const DEFAULT_FORM_VALUES = {
-  sleepServer: "Tomcat",
-  seconds: 5,
-} as const;
+  sleepRules: [{ server: "Tomcat", sleepSeconds: 5 }],
+};
 
 interface MainConfigPanelProps {
   readonly form: UseFormReturn<ProbeShellFormSchema>;
@@ -105,6 +111,20 @@ export default function MainConfigPanel({
   const watchedProbeMethod = form.watch("probeMethod");
   const watchedProbeContent = form.watch("probeContent");
   const watchedServer = form.watch("server");
+  const watchedSleepRules = form.watch("sleepRules") ?? [];
+  const {
+    fields: sleepRuleFields,
+    append: appendSleepRule,
+    remove: removeSleepRule,
+  } = useFieldArray({ control: form.control, name: "sleepRules" });
+  const selectedSleepServers = new Set(watchedSleepRules.map((rule) => rule?.server));
+  const sleepSecondCounts = new Map<number, number>();
+  for (const rule of watchedSleepRules) {
+    if (rule && Number.isFinite(rule.sleepSeconds)) {
+      sleepSecondCounts.set(rule.sleepSeconds, (sleepSecondCounts.get(rule.sleepSeconds) ?? 0) + 1);
+    }
+  }
+  const hasDuplicateSleepSeconds = [...sleepSecondCounts.values()].some((count) => count > 1);
 
   const filteredOptions = useMemo(() => {
     const filterMap = {
@@ -409,50 +429,129 @@ export default function MainConfigPanel({
   );
 
   const renderSleepSection = () => (
-    <div className="space-y-2">
-      <Controller
-        control={form.control}
-        name="sleepServer"
-        render={({ field, fieldState }) => (
-          <Field className="gap-1" orientation="vertical" data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="sleepServer">{t("probeshell:sleepServer")}</FieldLabel>
-            <Select
-              items={MIDDLEWARE_OPTIONS}
-              onValueChange={field.onChange}
-              value={field.value || ""}
-            >
-              <SelectTrigger aria-invalid={fieldState.invalid} id="sleepServer">
-                <SelectValue data-placeholder={t("placeholders.select")} />
-              </SelectTrigger>
-              <SelectContent>
-                {MIDDLEWARE_OPTIONS.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldState.error && <FieldError errors={[fieldState.error]} />}
-          </Field>
-        )}
-      />
-      <Controller
-        control={form.control}
-        name="seconds"
-        render={({ field, fieldState }) => (
-          <Field className="gap-1" orientation="vertical" data-invalid={fieldState.invalid}>
-            <FieldLabel>{t("probeshell:sleepSeconds")}</FieldLabel>
-            <Input
-              type="number"
-              placeholder={t("placeholders.input")}
-              {...field}
-              onChange={(event) => field.onChange(+event.target.value)}
+    <FieldSet className="gap-3">
+      <FieldLegend variant="label" className="mb-0">
+        {t("probeshell:sleepRules.title")}
+      </FieldLegend>
+      <FieldDescription>{t("probeshell:sleepRules.description")}</FieldDescription>
+      {sleepRuleFields.map((item, index) => {
+        const serverErrorId = `sleep-rule-server-error-${item.id}`;
+        const secondsErrorId = `sleep-rule-seconds-error-${item.id}`;
+        return (
+          <div
+            key={item.id}
+            className="flex flex-col gap-3 border-b border-border/70 pb-4 last:border-0 last:pb-0 sm:flex-row sm:items-start"
+          >
+            <Controller
+              control={form.control}
+              name={`sleepRules.${index}.server`}
+              render={({ field, fieldState }) => (
+                <Field
+                  className="gap-1 sm:flex-1"
+                  orientation="vertical"
+                  data-invalid={fieldState.invalid}
+                >
+                  <FieldLabel htmlFor={`sleep-rule-server-${item.id}`}>
+                    {t("probeshell:sleepServer")}
+                  </FieldLabel>
+                  <Select
+                    items={MIDDLEWARE_OPTIONS}
+                    name={field.name}
+                    onValueChange={field.onChange}
+                    value={field.value || ""}
+                    required
+                  >
+                    <SelectTrigger
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={fieldState.invalid ? serverErrorId : undefined}
+                      id={`sleep-rule-server-${item.id}`}
+                    >
+                      <SelectValue data-placeholder={t("placeholders.select")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MIDDLEWARE_OPTIONS.map(({ value, label }) => (
+                        <SelectItem
+                          key={value}
+                          value={value}
+                          disabled={value !== field.value && selectedSleepServers.has(value)}
+                        >
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldState.error && (
+                    <FieldError id={serverErrorId} errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
             />
-            {fieldState.error && <FieldError errors={[fieldState.error]} />}
-          </Field>
-        )}
-      />
-    </div>
+            <Controller
+              control={form.control}
+              name={`sleepRules.${index}.sleepSeconds`}
+              render={({ field, fieldState }) => (
+                <Field
+                  className="gap-1 sm:w-32"
+                  orientation="vertical"
+                  data-invalid={fieldState.invalid}
+                >
+                  <FieldLabel htmlFor={`sleep-rule-seconds-${item.id}`}>
+                    {t("probeshell:sleepSeconds")}
+                  </FieldLabel>
+                  <Input
+                    {...field}
+                    id={`sleep-rule-seconds-${item.id}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    required
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? secondsErrorId : undefined}
+                    placeholder={t("placeholders.input")}
+                    onChange={(event) => field.onChange(+event.target.value)}
+                  />
+                  {fieldState.error && (
+                    <FieldError id={secondsErrorId} errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-12 self-start text-muted-foreground hover:text-destructive sm:mt-6"
+              disabled={sleepRuleFields.length === 1}
+              onClick={() => removeSleepRule(index)}
+            >
+              <Trash2 />
+              {t("probeshell:sleepRules.remove")}
+            </Button>
+          </div>
+        );
+      })}
+      <FieldError errors={[form.formState.errors.sleepRules?.root]} />
+      {hasDuplicateSleepSeconds && (
+        <FieldDescription>{t("probeshell:sleepRules.sameSeconds")}</FieldDescription>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-12 self-start"
+        disabled={sleepRuleFields.length >= MIDDLEWARE_OPTIONS.length}
+        onClick={() =>
+          appendSleepRule({
+            server:
+              MIDDLEWARE_OPTIONS.find(({ value }) => !selectedSleepServers.has(value))?.value ??
+              "Tomcat",
+            sleepSeconds: 5,
+          })
+        }
+      >
+        <Plus />
+        {t("probeshell:sleepRules.add")}
+      </Button>
+    </FieldSet>
   );
 
   return (

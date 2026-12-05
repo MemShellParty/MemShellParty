@@ -1,11 +1,14 @@
 package com.reajason.javaweb.desktop.memshell.validation;
 
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.memshell.PackerRegistry;
 import com.reajason.javaweb.probe.ProbeMethod;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -64,10 +67,19 @@ public class ProbeShellValidator {
             r.add("respHeaderName", "响应头名称只能包含字母、数字和 header token 字符");
         }
         if (ProbeMethod.Sleep.name().equals(s.getProbeMethod())) {
-            required(r, "sleepServer", s.getSleepServer(), "请选择休眠探测服务");
-            // 对齐 SleepGenerator：seconds 必须大于 0
-            if (parsePositiveInt(s.getSeconds()) <= 0) {
-                r.add("seconds", "休眠秒数必须为大于 0 的整数");
+            if (s.getSleepRules().isEmpty()) {
+                r.add("sleepRules", "至少添加一条休眠探测规则");
+            }
+            Set<String> servers = new HashSet<String>();
+            for (int i = 0; i < s.getSleepRules().size(); i++) {
+                SleepRuleFormState rule = s.getSleepRules().get(i);
+                required(r, "sleepRules[" + i + "].server", rule.getServer(), "请选择休眠探测服务");
+                if (!isBlank(rule.getServer()) && !servers.add(rule.getServer())) {
+                    r.add("sleepRules[" + i + "].server", "休眠探测服务不能重复: " + rule.getServer());
+                }
+                if (parsePositiveInt(rule.getSeconds()) <= 0) {
+                    r.add("sleepRules[" + i + "].seconds", "休眠秒数必须为大于 0 的整数");
+                }
             }
         }
         return r;

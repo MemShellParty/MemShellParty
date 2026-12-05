@@ -12,6 +12,7 @@ import com.reajason.javaweb.probe.config.DnsLogConfig;
 import com.reajason.javaweb.probe.config.ProbeConfig;
 import com.reajason.javaweb.probe.config.ResponseConfig;
 import com.reajason.javaweb.probe.config.SleepConfig;
+import com.reajason.javaweb.probe.config.SleepRule;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,7 +72,9 @@ class ProbeGenerationTest {
     void sleepProbeGeneratesAndPacks() {
         ProbeShellResult result = ProbeShellGenerator.generate(
                 ProbeConfig.builder().probeMethod(ProbeMethod.Sleep).probeContent(ProbeContent.Server).build(),
-                SleepConfig.builder().server(Server.Tomcat).seconds(5).build());
+                SleepConfig.builder().sleepRules(java.util.Arrays.asList(
+                        new SleepRule(Server.Tomcat, 5),
+                        new SleepRule(Server.Jetty, 10))).build());
 
         assertProbeResult(result);
         assertNotNull(result.getProbeContentConfig());

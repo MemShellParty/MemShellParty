@@ -3,6 +3,7 @@ package com.reajason.javaweb.woodpecker;
 import com.reajason.javaweb.desktop.memshell.controller.ProbeShellFormController;
 import com.reajason.javaweb.desktop.memshell.model.DesktopProbeShellGenerateResult;
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.service.ProbeConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.service.ProbeGenerationService;
@@ -27,6 +28,7 @@ final class ProbeShellRequest {
     private final ProbeShellFormState state;
     private final Map<String, Object> args;
     private final List<String> notices = new ArrayList<String>();
+    private final List<String> argumentErrors = new ArrayList<String>();
 
     private ProbeShellRequest(ProbeShellFormController controller, Map<String, Object> args) {
         this.controller = controller;
@@ -50,8 +52,7 @@ final class ProbeShellRequest {
         apply("packingMethod", controller::setPacker);
         apply("server", controller::setServer);
         apply("host", controller::setHost);
-        apply("sleepServer", controller::setSleepServer);
-        apply("seconds", controller::setSeconds);
+        applySleepArgs();
         apply("reqParamName", controller::setReqParamName);
         apply("commandTemplate", controller::setCommandTemplate);
         apply("respHeaderName", controller::setRespHeaderName);
@@ -62,6 +63,52 @@ final class ProbeShellRequest {
         applyFlag("byPassJavaModule", false, controller::setByPassJavaModule);
         applyFlag("lambdaSuffix", false, controller::setLambdaSuffix);
         applyFlag("debug", false, controller::setDebug);
+    }
+
+    private void applySleepArgs() {
+        String encodedRules = Args.str(args, "sleepRules", "");
+        String legacyServer = Args.str(args, "sleepServer", "");
+        String legacySeconds = Args.str(args, "seconds", "");
+        if (!encodedRules.isEmpty() && (!legacyServer.isEmpty() || !legacySeconds.isEmpty())) {
+            argumentErrors.add("sleepRules 不能同时与旧参数 sleepServer/seconds 使用");
+            return;
+        }
+        if (encodedRules.isEmpty()) {
+            if (!legacyServer.isEmpty()) {
+                controller.setSleepServer(legacyServer);
+            }
+            if (!legacySeconds.isEmpty()) {
+                controller.setSeconds(legacySeconds);
+            }
+            return;
+        }
+
+        List<SleepRuleFormState> rules = new ArrayList<SleepRuleFormState>();
+        String[] items = encodedRules.split(",", -1);
+        for (int i = 0; i < items.length; i++) {
+            String item = items[i].trim();
+            int separator = item.indexOf(':');
+            if (item.isEmpty() || separator <= 0 || separator != item.lastIndexOf(':')) {
+                argumentErrors.add("sleepRules 第 " + (i + 1) + " 项格式错误，应为 服务:秒数");
+                return;
+            }
+            String server = item.substring(0, separator).trim();
+            String seconds = item.substring(separator + 1).trim();
+            if (server.isEmpty()) {
+                argumentErrors.add("sleepRules 第 " + (i + 1) + " 项服务不能为空");
+                return;
+            }
+            try {
+                if (Integer.parseInt(seconds) <= 0) {
+                    throw new NumberFormatException("not positive");
+                }
+            } catch (NumberFormatException e) {
+                argumentErrors.add("sleepRules 第 " + (i + 1) + " 项秒数必须为大于 0 的整数");
+                return;
+            }
+            rules.add(new SleepRuleFormState(server, seconds));
+        }
+        controller.setSleepRules(rules);
     }
 
     /**
@@ -106,6 +153,12 @@ final class ProbeShellRequest {
     }
 
     boolean printFieldErrors(IResultOutput output) {
+        if (!argumentErrors.isEmpty()) {
+            for (String error : argumentErrors) {
+                Output.fail(output, error);
+            }
+            return true;
+        }
         String probeMethod = unknownValue("probeMethod", controller.getProbeMethods());
         if (probeMethod != null) {
             Output.fail(output, probeMethod);

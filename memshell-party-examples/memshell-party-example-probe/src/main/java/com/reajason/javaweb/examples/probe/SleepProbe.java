@@ -9,8 +9,11 @@ import com.reajason.javaweb.probe.ProbeShellGenerator;
 import com.reajason.javaweb.probe.ProbeShellResult;
 import com.reajason.javaweb.probe.config.ProbeConfig;
 import com.reajason.javaweb.probe.config.SleepConfig;
+import com.reajason.javaweb.probe.config.SleepRule;
 
-import static com.reajason.javaweb.Server.Tomcat;
+import java.util.Arrays;
+
+import static com.reajason.javaweb.Server.*;
 
 /**
  * 回显马（探测马）—— Sleep 探测：命中即让目标线程睡眠指定秒数，
@@ -29,8 +32,12 @@ public class SleepProbe {
                 .build();
 
         SleepConfig sleepConfig = SleepConfig.builder()
-                .server(Tomcat)
-                .seconds(5).build();
+                .sleepRules(Arrays.asList(
+                        new SleepRule(Tomcat, 5),
+                        new SleepRule(Jetty, 10),
+                        new SleepRule(BES, 15),
+                        new SleepRule(TongWeb, 20)))
+                .build();
 
         ProbeShellResult result = ProbeShellGenerator.generate(probeConfig, sleepConfig);
 

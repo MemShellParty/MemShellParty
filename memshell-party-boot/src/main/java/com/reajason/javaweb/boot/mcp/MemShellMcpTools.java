@@ -126,8 +126,10 @@ public class MemShellMcpTools {
             {"probeConfig": {"probeMethod": "ResponseBody", "probeContent": "Command", "targetJreVersion": 50}, \
             "probeContentConfig": {...}, "packer": "DefaultBase64"}. \
             probeMethod picks the verification channel: DNSLog -> out-of-band DNS callback, probeContentConfig needs \
-            {"host": "xxx.dnslog.cn"}; Sleep -> time-based detection, needs {"seconds": 5, "sleepServer": "Tomcat"} \
-            (matched with contains against the detected type, so "Tomcat" also hits "SpringWebMvc,Tomcat"); \
+            {"host": "xxx.dnslog.cn"}; Sleep -> time-based detection, needs ordered rules \
+            {"sleepRules": [{"server": "Tomcat", "sleepSeconds": 5}, {"server": "Jetty", "sleepSeconds": 10}]}. \
+            The first contains match against the detected type sleeps and then stops, so "Tomcat" also hits \
+            "SpringWebMvc,Tomcat" and delays never accumulate; legacy {"seconds": 5, "sleepServer": "Tomcat"} remains accepted; \
             ResponseBody -> echo data in the HTTP response body, needs {"server": "Tomcat", "reqParamName": "cmd", \
             "commandTemplate": "optional template with a {command} placeholder"}; ResponseHeader -> echo data in HTTP \
             response headers only (strictly no body fallback), needs {"server": "Tomcat", "reqParamName": "cmd", \

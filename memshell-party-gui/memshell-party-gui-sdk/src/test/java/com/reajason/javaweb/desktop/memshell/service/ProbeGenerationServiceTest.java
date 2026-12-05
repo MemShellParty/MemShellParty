@@ -2,6 +2,7 @@ package com.reajason.javaweb.desktop.memshell.service;
 
 import com.reajason.javaweb.desktop.memshell.model.DesktopProbeShellGenerateResult;
 import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
+import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.packer.PackerSupport;
 import com.reajason.javaweb.packer.Packers;
 import com.reajason.javaweb.probe.config.DnsLogConfig;
@@ -124,8 +125,30 @@ class ProbeGenerationServiceTest {
 
         assertTrue(result.getProbeShellResult().getShellSize() > 0);
         SleepConfig config = (SleepConfig) result.getProbeShellResult().getProbeContentConfig();
-        assertEquals("Tomcat", config.getServer());
-        assertEquals(3, config.getSeconds());
+        assertEquals(1, config.getEffectiveSleepRules().size());
+        assertEquals("Tomcat", config.getEffectiveSleepRules().get(0).getServer());
+        assertEquals(3, config.getEffectiveSleepRules().get(0).getSleepSeconds());
+    }
+
+    @Test
+    void generatesSleepProbeWithMultipleOrderedRules() {
+        ProbeShellFormState s = baseState();
+        s.setProbeMethod("Sleep");
+        s.setProbeContent("Server");
+        s.setSleepRules(java.util.Arrays.asList(
+                new SleepRuleFormState("Tomcat", "5"),
+                new SleepRuleFormState("Jetty", "10"),
+                new SleepRuleFormState("BES", "15"),
+                new SleepRuleFormState("TongWeb", "20")));
+
+        DesktopProbeShellGenerateResult result = service.generate(s);
+
+        SleepConfig config = (SleepConfig) result.getProbeShellResult().getProbeContentConfig();
+        assertEquals(4, config.getEffectiveSleepRules().size());
+        assertEquals("Tomcat", config.getEffectiveSleepRules().get(0).getServer());
+        assertEquals(5, config.getEffectiveSleepRules().get(0).getSleepSeconds());
+        assertEquals("TongWeb", config.getEffectiveSleepRules().get(3).getServer());
+        assertEquals(20, config.getEffectiveSleepRules().get(3).getSleepSeconds());
     }
 
     @Test

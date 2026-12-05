@@ -152,6 +152,32 @@ export function transformToPostData(
   };
 }
 
+export function normalizeProbeFormValues(formValue: ProbeShellFormSchema): ProbeShellFormSchema {
+  if (formValue.sleepRules?.length) {
+    return {
+      ...formValue,
+      sleepRules: formValue.sleepRules.map((rule) => ({ ...rule })),
+      sleepServer: undefined,
+      seconds: undefined,
+    };
+  }
+  const legacySeconds = formValue.seconds;
+  return {
+    ...formValue,
+    sleepRules: [
+      {
+        server: formValue.sleepServer?.trim() || "Tomcat",
+        sleepSeconds:
+          legacySeconds !== undefined && Number.isInteger(legacySeconds) && legacySeconds > 0
+            ? legacySeconds
+            : 5,
+      },
+    ],
+    sleepServer: undefined,
+    seconds: undefined,
+  };
+}
+
 export function transformToProbePostData(formValue: ProbeShellFormSchema) {
   const probeConfig: ProbeConfig = {
     probeMethod: formValue.probeMethod,
@@ -166,8 +192,6 @@ export function transformToProbePostData(formValue: ProbeShellFormSchema) {
   };
   const probeContentConfig: ProbeContentConfig = {
     host: formValue.host,
-    seconds: formValue.seconds,
-    sleepServer: formValue.sleepServer,
     server: formValue.server,
     reqParamName: usesRequestParam(formValue.probeContent, formValue.server)
       ? formValue.reqParamName
@@ -175,6 +199,9 @@ export function transformToProbePostData(formValue: ProbeShellFormSchema) {
     commandTemplate: formValue.commandTemplate,
     respHeaderName: formValue.respHeaderName,
   };
+  if (formValue.probeMethod === "Sleep") {
+    probeContentConfig.sleepRules = formValue.sleepRules ?? [];
+  }
 
   return {
     probeConfig,

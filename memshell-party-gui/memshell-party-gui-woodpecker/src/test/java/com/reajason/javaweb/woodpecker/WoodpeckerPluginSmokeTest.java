@@ -182,7 +182,34 @@ class WoodpeckerPluginSmokeTest {
         sleep.put("sleepServer", "Tomcat");
         sleep.put("seconds", "7");
         ResultOutput sleepOutput = run(helper, sleep);
-        assertTrue(sleepOutput.hasLineContaining("休眠服务: Tomcat，秒数: 7"), sleepOutput.text());
+        assertTrue(sleepOutput.hasLineContaining("休眠规则: Tomcat=7s"), sleepOutput.text());
+
+        Map<String, Object> multiSleep = new LinkedHashMap<String, Object>();
+        multiSleep.put("probeMethod", "Sleep");
+        multiSleep.put("sleepRules", "Tomcat:5,Jetty:10,BES:15,TongWeb:20");
+        ResultOutput multiOutput = run(helper, multiSleep);
+        assertTrue(multiOutput.hasLineContaining("休眠规则: Tomcat=5s, Jetty=10s, BES=15s, TongWeb=20s"),
+                multiOutput.text());
+    }
+
+    @Test
+    void probeRejectsInvalidOrMixedSleepRuleArguments() throws Throwable {
+        IHelper helper = loadPlugin().helper("探测马生成");
+
+        Map<String, Object> mixed = new LinkedHashMap<String, Object>();
+        mixed.put("probeMethod", "Sleep");
+        mixed.put("sleepRules", "Tomcat:5,Jetty:10");
+        mixed.put("seconds", "7");
+        ResultOutput mixedOutput = run(helper, mixed);
+        assertTrue(mixedOutput.text().contains("不能同时"), mixedOutput.text());
+        assertFalse(mixedOutput.hasLineContaining("生成完成"), mixedOutput.text());
+
+        Map<String, Object> malformed = new LinkedHashMap<String, Object>();
+        malformed.put("probeMethod", "Sleep");
+        malformed.put("sleepRules", "Tomcat:5,Jetty");
+        ResultOutput malformedOutput = run(helper, malformed);
+        assertTrue(malformedOutput.text().contains("sleepRules 第 2 项"), malformedOutput.text());
+        assertFalse(malformedOutput.hasLineContaining("生成完成"), malformedOutput.text());
     }
 
     @Test
