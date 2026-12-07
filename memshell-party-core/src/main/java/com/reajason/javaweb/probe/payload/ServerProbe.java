@@ -95,8 +95,10 @@ public class ServerProbe {
                 && classNames.contains("org.apache.tomcat.util.net.JIoEndpoint$Acceptor")) {
             return ret = framework + "JBoss";
         }
+        // CoyoteAdapter 是连接器把请求交给 Servlet 的必经栈帧；tomcat-util 的 TaskQueue
+        // 可能只被当作线程池使用（例如 Play 的阻塞调度器），不能单独作为容器证据。
         if (System.getProperty("catalina.home") != null
-                || classNames.contains("org.apache.tomcat.util.threads.TaskQueue")) {
+                || classNames.contains("org.apache.catalina.connector.CoyoteAdapter")) {
             return ret = framework + "Tomcat";
         }
         return ret = framework + "Unknown";
