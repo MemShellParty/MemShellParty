@@ -14,7 +14,13 @@ dependencies {
         // before the next release.
         exclude(group = "org.yaml", module = "snakeyaml")
         exclude(group = "com.beust", module = "jcommander")
+        // class-obf 传递 ASM 9.7.1，而 ClassRenameUtils 用的 Remapper(int) 到 9.9 才加入；
+        // 排除后统一由下面的 asm-commons（版本仍由 libs.versions.toml 管理）提供。
+        exclude(group = "org.ow2.asm")
     }
+    // 显式声明并随 POM 发布，让下游 Maven 以 depth-2 依赖稳定选中 9.10.1；
+    // 否则 class-obf 传递的 9.7.1 会因就近仲裁胜出，Jakarta 归一化抛 NoSuchMethodError。
+    implementation(libs.asm.commons)
     testImplementation(libs.junit.jupiter)
     // 自定义内存马归一化测试：生成期只提供 javax API，用来证明 jakarta 输入不依赖 jakarta jar
     testImplementation(libs.javax.servlet.api)
