@@ -73,20 +73,209 @@ public class UndertowListenerInjector {
         return c + "(" + r + ")";
     }
 
+    /**
+     * 非请求线程注入：从 XNIO worker 线程的 selector 反查 Undertow 的监听通道，
+     * 再沿 OpenListener -> rootHandler -> ServletInitialHandler 找到 ServletContextImpl。
+     * 不依赖 {@code ServletRequestContext.current()}（它只读当前线程的 ThreadLocal）。
+     * 对象图不可用时，退回扫描在途请求线程的 ThreadLocalMap。
+     */
     public Set<Object> getContext() throws Exception {
         Set<Object> contexts = new HashSet<Object>();
-        Set<Thread> threads = Thread.getAllStackTraces().keySet();
-        for (Thread thread : threads) {
-            try {
-                Object requestContext = invokeMethod(thread.getContextClassLoader().loadClass("io.undertow.servlet.handlers.ServletRequestContext"), "current", null, null);
-                Object servletContext = invokeMethod(requestContext, "getCurrentServletContext", null, null);
-                if (servletContext != null) {
-                    contexts.add(servletContext);
-                }
-            } catch (Exception ignored) {
+        for (Thread thread : Thread.getAllStackTraces().keySet()) {
+            if (!"org.xnio.nio.WorkerThread".equals(thread.getClass().getName())) {
+                continue;
             }
+            scanWorkerSelector(thread, contexts);
+        }
+        if (contexts.isEmpty()) {
+            contexts.addAll(getContextFromRequestThreads());
         }
         return contexts;
+    }
+
+    private void scanWorkerSelector(Thread workerThread, Set<Object> contexts) {
+        Object selector = getFieldValueQuietly(workerThread, "selector");
+        if (!(selector instanceof java.nio.channels.Selector)) {
+            return;
+        }
+        try {
+            for (java.nio.channels.SelectionKey key : ((java.nio.channels.Selector) selector).keys()) {
+                Object context = getContextFromKey(key);
+                if (context != null) {
+                    contexts.add(context);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private Object getContextFromKey(java.nio.channels.SelectionKey key) {
+        try {
+            // 服务端监听 socket 的 attachment 是 NioTcpServerHandle；UDP/已接受连接不是。
+            Object handle = key.attachment();
+            if (handle == null || !"org.xnio.nio.NioTcpServerHandle".equals(handle.getClass().getName())) {
+                return null;
+            }
+            Object server = getFieldValueQuietly(handle, "server");
+            if (server == null) {
+                return null;
+            }
+            Object listener = invokeMethod(server, "getAcceptListener", null, null);
+            return findServletContext(listener, new java.util.IdentityHashMap<Object, Boolean>(), 0);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * SSL / ALPN / ProxyProtocol 都会在真正的 HttpOpenListener 外再包一层，
+     * 所以对 OpenListener、lambda、HttpHandler 做有界 BFS 统一穿透。
+     */
+    private Object findServletContext(Object object, java.util.IdentityHashMap<Object, Boolean> visited, int depth) {
+        if (object == null || depth > 12 || visited.size() > 4096
+                || visited.put(object, Boolean.TRUE) != null) {
+            return null;
+        }
+        Class<?> clazz = object.getClass();
+        String className = clazz.getName();
+        if ("io.undertow.servlet.spec.ServletContextImpl".equals(className)) {
+            return object;
+        }
+        if ("io.undertow.servlet.handlers.ServletInitialHandler".equals(className)
+                || "io.undertow.servlet.core.DeploymentImpl".equals(className)) {
+            Object context = getFieldValueQuietly(object, "servletContext");
+            if (context != null) {
+                return context;
+            }
+        }
+        if (object instanceof java.util.Map) {
+            for (Object value : ((java.util.Map<?, ?>) object).values()) {
+                Object context = findServletContext(value, visited, depth + 1);
+                if (context != null) {
+                    return context;
+                }
+            }
+            return null;
+        }
+        if (object instanceof Iterable) {
+            for (Object value : (Iterable<?>) object) {
+                Object context = findServletContext(value, visited, depth + 1);
+                if (context != null) {
+                    return context;
+                }
+            }
+            return null;
+        }
+        if (clazz.isArray()) {
+            if (!clazz.getComponentType().isPrimitive()) {
+                for (Object value : (Object[]) object) {
+                    Object context = findServletContext(value, visited, depth + 1);
+                    if (context != null) {
+                        return context;
+                    }
+                }
+            }
+            return null;
+        }
+        if (object instanceof ClassLoader
+                || className.startsWith("java.") || className.startsWith("javax.")
+                || className.startsWith("jdk.") || className.startsWith("sun.")
+                || className.startsWith("com.sun.")) {
+            return null;
+        }
+        for (Class<?> current = clazz; current != null && current != Object.class; current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) {
+                    continue;
+                }
+                // 活跃连接和缓冲池不指向 handler，繁忙时会把 BFS 节点数撑满。
+                String fieldName = field.getName();
+                if ("connections".equals(fieldName) || "bufferPool".equals(fieldName)
+                        || "parser".equals(fieldName) || "connectorStatistics".equals(fieldName)) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object context = findServletContext(field.get(object), visited, depth + 1);
+                    if (context != null) {
+                        return context;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
+    private Object getFieldValueQuietly(Object obj, String name) {
+        try {
+            return getFieldValue(obj, name);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * 最后兜底：读取其他请求线程的 ThreadLocalMap，找在途的 ServletRequestContext。
+     * 要求注入时至少有一个请求正在处理，且运行环境允许使用 sun.misc.Unsafe。
+     */
+    private Set<Object> getContextFromRequestThreads() {
+        Set<Object> contexts = new HashSet<Object>();
+        try {
+            Object unsafe = getUnsafe();
+            if (unsafe == null) {
+                return contexts;
+            }
+            Method objectFieldOffset = unsafe.getClass().getMethod("objectFieldOffset", Field.class);
+            Method getObject = unsafe.getClass().getMethod("getObject", Object.class, long.class);
+            long threadLocalsOffset = (Long) objectFieldOffset.invoke(unsafe, Thread.class.getDeclaredField("threadLocals"));
+            Class<?> threadLocalMapClass = Class.forName("java.lang.ThreadLocal$ThreadLocalMap");
+            long tableOffset = (Long) objectFieldOffset.invoke(unsafe, threadLocalMapClass.getDeclaredField("table"));
+            long valueOffset = -1L;
+            for (Thread thread : Thread.getAllStackTraces().keySet()) {
+                try {
+                    Object threadLocals = getObject.invoke(unsafe, thread, threadLocalsOffset);
+                    if (threadLocals == null) {
+                        continue;
+                    }
+                    Object[] table = (Object[]) getObject.invoke(unsafe, threadLocals, tableOffset);
+                    if (table == null) {
+                        continue;
+                    }
+                    for (Object entry : table) {
+                        if (entry == null) {
+                            continue;
+                        }
+                        if (valueOffset == -1L) {
+                            valueOffset = (Long) objectFieldOffset.invoke(unsafe, entry.getClass().getDeclaredField("value"));
+                        }
+                        Object value = getObject.invoke(unsafe, entry, valueOffset);
+                        if (value == null
+                                || !"io.undertow.servlet.handlers.ServletRequestContext".equals(value.getClass().getName())) {
+                            continue;
+                        }
+                        Object context = invokeMethod(value, "getCurrentServletContext", null, null);
+                        if (context != null) {
+                            contexts.add(context);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return contexts;
+    }
+
+    private static Object getUnsafe() {
+        try {
+            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+            Field field = unsafeClass.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            return field.get(null);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private ClassLoader getWebAppClassLoader(Object context) throws Exception {
