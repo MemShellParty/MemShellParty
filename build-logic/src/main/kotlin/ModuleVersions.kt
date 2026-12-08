@@ -12,7 +12,7 @@ object ModuleVersions {
         ":memshell-party-server:memshell-party-server-all" to "3.2.0",
         ":memshell-party-shelltool:memshell-party-shelltool-all" to "3.2.0",
         ":memshell-party-packer" to "3.1.0",
-        ":memshell-party-server:memshell-party-server-servlet" to "3.1.0",
+        ":memshell-party-server:memshell-party-server-servlet" to "3.3.0",
         ":memshell-party-server:memshell-party-server-spring-webmvc" to "3.3.0",
         ":memshell-party-server:memshell-party-server-spring-webflux" to "3.2.0",
         ":memshell-party-server:memshell-party-server-xxljob" to "3.2.0",
