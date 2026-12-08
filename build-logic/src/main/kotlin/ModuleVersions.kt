@@ -9,7 +9,7 @@ object ModuleVersions {
         ":memshell-party-api" to "3.2.0",
         ":memshell-party-core" to "3.3.0",
         ":memshell-party-gui:memshell-party-gui-sdk" to "3.3.0",
-        ":memshell-party-server:memshell-party-server-all" to "3.2.0",
+        ":memshell-party-server:memshell-party-server-all" to "3.3.0",
         ":memshell-party-shelltool:memshell-party-shelltool-all" to "3.2.0",
         ":memshell-party-packer" to "3.1.0",
         ":memshell-party-server:memshell-party-server-servlet" to "3.3.0",
