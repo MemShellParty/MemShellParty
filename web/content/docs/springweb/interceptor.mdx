@@ -52,7 +52,14 @@ Object context = invokeMethod(request, "getAttribute",
         new Object[]{"org.springframework.web.servlet.DispatcherServlet.CONTEXT"});
 ```
 
-注入器本身运行在漏洞入口的请求线程里，`RequestContextHolder` 可以直接拿到当前请求。若注入发生在非请求线程，则回退到 `LiveBeansView.applicationContexts`；这个集合只有在应用启用 LiveBeansView（`spring.liveBeansView.mbeanDomain`）时才有内容，否则会报告 `context not found`。
+注入器本身运行在漏洞入口的请求线程里，`RequestContextHolder` 可以直接拿到当前请求及其 `DispatcherServlet.CONTEXT` 属性。无法在请求线程触发时，只依赖 Spring 自身的全局注册表，按以下顺序回退：
+
+1. Spring Boot：`SpringApplication.shutdownHook.contexts` 保存了 `SpringApplication.run` 创建的上下文，与底层 Web 容器无关；
+2. `ContextLoader.getCurrentWebApplicationContext()`，对 `ContextLoaderListener` 初始化的传统 WAR 在后台线程也有效；
+3. Spring 5 及更低版本的 `LiveBeansView.applicationContexts`，该集合只有在应用启用 LiveBeansView（`spring.liveBeansView.mbeanDomain`）时才有内容；
+4. 最后用 Unsafe 扫描其他请求线程的 `RequestContextHolder`，前提是注入时至少有一个请求正在处理。
+
+Spring Framework 6.0 起 `LiveBeansView` 已被移除，注入器会捕获加载失败并继续。Spring Boot 应用优先走第 1 步，后台线程也能拿到上下文；非 Boot 的普通 Spring 应用应尽量在请求线程或存在在途请求时注入。
 
 ## InterceptorShell
 

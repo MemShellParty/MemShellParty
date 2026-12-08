@@ -148,6 +148,23 @@ public class ShellAssertion {
         return generateResult;
     }
 
+    /**
+     * 只验证非请求线程上的注入：注入器在 /b64/async 新建的线程里实例化，
+     * 该线程没有 RequestContextHolder，只能依赖 Spring 自身的全局上下文注册表。
+     */
+    @SneakyThrows
+    public static MemShellResult asyncThreadInjectIsOk(String url, String server, String shellType, String shellTool,
+                                                       int targetJdkVersion, String packer,
+                                                       GenericContainer<?> appContainer) {
+        Pair<String, String> urls = getUrls(url, shellType, shellTool, packer);
+        ShellToolConfig shellToolConfig = getShellToolConfig(shellType, shellTool, packer);
+        MemShellResult generateResult = generate(urls.getRight(), server, null, shellType, shellTool,
+                targetJdkVersion, shellToolConfig, packer);
+        VulTool.postRawIsOk(url + "/b64/async", generateResult.getInjectorBytesBase64Str());
+        assertShellIsOk(generateResult, urls.getLeft(), shellTool, shellType, appContainer, null);
+        return generateResult;
+    }
+
     @SneakyThrows
     public static void packerResultAndInject(MemShellResult generateResult, String url, String shellTool, String shellType, String packer, GenericContainer<?> appContainer) {
         String content = null;
