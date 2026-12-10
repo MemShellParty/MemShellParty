@@ -84,7 +84,7 @@ public class UndertowWebSocketInjector {
 
     /**
      * 非请求线程注入：从 XNIO worker 线程的 selector 反查 Undertow 的监听通道，
-     * 再沿 OpenListener -> rootHandler -> ServletInitialHandler 找到 ServletContextImpl。
+     * 再沿 {@code OpenListener -> rootHandler -> ServletInitialHandler} 找到 ServletContextImpl。
      * 不依赖 {@code ServletRequestContext.current()}（它只读当前线程的 ThreadLocal）。
      * 对象图不可用时，退回扫描在途请求线程的 ThreadLocalMap。
      */
