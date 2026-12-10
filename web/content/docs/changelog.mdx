@@ -10,9 +10,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [v3.3.0](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.3.0) - 2026-12-11
+
 ### Added
 
 1. ProbeShell 的 Sleep + Server 支持有序 `sleepRules`：一次生成即可为多个候选服务配置不同延迟，首条包含匹配命中后休眠并结束；REST、MCP、Web、Swing 与 Woodpecker 同步支持，旧 `sleepServer + seconds` 请求继续兼容
+2. 官方 Docker 镜像内置最新 [memshell-party-playframework](https://github.com/MemShellParty/memshell-party-playframework)、[memshell-party-dubbo](https://github.com/MemShellParty/memshell-party-dubbo) 与 [memshell-party-blade](https://github.com/MemShellParty/memshell-party-blade) 插件，启动后即可使用对应框架支持
+
+### Fixed
+
+1. 修复 Spring WebMVC 在 Spring 6 / Spring Boot 3 中从异步任务、定时任务等非请求线程注入时找不到应用上下文的问题；Interceptor 与 ControllerHandler 在上下文 ClassLoader 中加载 shell
+2. 修复 Undertow 从非请求线程注入 Servlet、Filter、Listener、WebSocket 与 RawWebSocket 时找不到 `ServletContext` 的问题
+3. 修复仅使用 `tomcat-util` 线程池的应用被误判为 Tomcat；改为从 `CoyoteAdapter` 识别真实 Tomcat 请求，并保留 `catalina.home` 标准安装回退检测
+4. 修复 Sleep 探测马开启静态初始化时可能重复休眠的问题
+5. 修复 `memshell-party-core` 发布 POM 的 ASM 传递依赖冲突，避免 Maven 下游进行 Jakarta 归一化时抛出 `NoSuchMethodError`
+6. (WEB) 修复标签列表出现多余纵向滚动条、Base64 初始渲染不换行，以及 Sleep 规则编辑器的布局与提示展示
+
+### Changed
+
+1. (WEB) 浏览器反编译引擎由 CFR/WASM 替换为 [jsd](https://github.com/jar-analyzer/jsd)，移除约 3.5 MiB 的 WASM 资源；保留本地 Worker 反编译、源码高亮与缓存，桌面端不受影响
+2. Maven 按模块独立基线发布本次变更的 `core`、`gui-sdk`、`server-all`、`server-servlet` 与 `server-spring-webmvc`；其余模块继续使用已有版本，不重复发布
+
+**Full Changelog:** [v3.2.0...v3.3.0](https://github.com/MemShellParty/MemShellParty/compare/v3.2.0...v3.3.0)
 
 ## [v3.2.0](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.2.0) - 2026-11-26
 
