@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [v3.3.1](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.3.1) - 2026-12-11
+
+### Fixed
+
+1. 修复 Undertow 在 WildFly / EAP 请求线程中注入时找不到 `ServletContext` 的问题：优先读取当前请求绑定的 `ServletRequestContext`，并补充 WildFly Host 的 Deployment 上下文查找；保留非请求线程注入支持
+
+### Changed
+
+1. Maven 发布 `memshell-party-server-servlet` 与 `memshell-party-server-all` 3.3.1，分别提供修复实现及更新后的 provider 约束；其余模块继续使用已有版本，不重复发布
+
+**Full Changelog:** [v3.3.0...v3.3.1](https://github.com/MemShellParty/MemShellParty/compare/v3.3.0...v3.3.1)
+
 ## [v3.3.0](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.3.0) - 2026-12-11
 
 ### Added

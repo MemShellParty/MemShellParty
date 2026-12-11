@@ -12,7 +12,7 @@ idea {
     }
 }
 
-version = "3.3.0"
+version = "3.3.1"
 
 allprojects {
     tasks.withType<JavaCompile>().configureEach {
