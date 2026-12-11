@@ -83,14 +83,18 @@ public class UndertowWebSocketInjector {
     }
 
     /**
-     * 非请求线程注入：从 XNIO worker 线程的 selector 反查 Undertow 的监听通道，
-     * 再沿 {@code OpenListener -> rootHandler -> ServletInitialHandler} 找到 ServletContextImpl。
-     * 不依赖 {@code ServletRequestContext.current()}（它只读当前线程的 ThreadLocal）。
-     * 对象图不可用时，退回扫描在途请求线程的 ThreadLocalMap。
+     * 请求线程优先使用当前线程绑定的 ServletRequestContext。非请求线程从 XNIO worker
+     * 的 selector 反查监听通道，再沿 {@code OpenListener -> rootHandler -> Deployment}
+     * 找到 ServletContextImpl；对象图不可用时，扫描在途请求线程的 ThreadLocalMap。
      */
     @SuppressWarnings("Duplicates")
     public Set<Object> getContext() throws Exception {
         Set<Object> contexts = new HashSet<Object>();
+        Object context = getContextFromCurrentRequest();
+        if (context != null) {
+            contexts.add(context);
+            return contexts;
+        }
         for (Thread thread : Thread.getAllStackTraces().keySet()) {
             if (!"org.xnio.nio.WorkerThread".equals(thread.getClass().getName())) {
                 continue;
@@ -101,6 +105,23 @@ public class UndertowWebSocketInjector {
             contexts.addAll(getContextFromRequestThreads());
         }
         return contexts;
+    }
+
+    private Object getContextFromCurrentRequest() {
+        try {
+            ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+            if (classLoader == null) {
+                classLoader = getClass().getClassLoader();
+            }
+            Class<?> requestContextClass = classLoader.loadClass(
+                    "io.undertow.servlet.handlers.ServletRequestContext");
+            Object requestContext = invokeMethod(requestContextClass, "current", null, null);
+            if (requestContext != null) {
+                return invokeMethod(requestContext, "getCurrentServletContext", null, null);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private void scanWorkerSelector(Thread workerThread, Set<Object> contexts) {
@@ -156,6 +177,19 @@ public class UndertowWebSocketInjector {
             Object context = getFieldValueQuietly(object, "servletContext");
             if (context != null) {
                 return context;
+            }
+        }
+        if ("org.wildfly.extension.undertow.Host".equals(className)) {
+            // Host.deployments 位于通用深度限制的边缘，直接从 Deployment 读取上下文。
+            try {
+                Iterable<?> deployments = (Iterable<?>) invokeMethod(object, "getDeployments", null, null);
+                for (Object deployment : deployments) {
+                    Object context = invokeMethod(deployment, "getServletContext", null, null);
+                    if (context != null) {
+                        return context;
+                    }
+                }
+            } catch (Throwable ignored) {
             }
         }
         if (object instanceof java.util.Map) {
