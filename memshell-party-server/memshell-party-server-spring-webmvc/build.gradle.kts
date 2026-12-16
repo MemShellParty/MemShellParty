@@ -19,4 +19,8 @@ dependencies {
         exclude(group = "org.springframework", module = "spring-jcl")
     }
     implementation(libs.javax.servlet.api)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.spring.context)
+    testImplementation("org.springframework:spring-test:${libs.versions.spring.webmvc.get()}")
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
