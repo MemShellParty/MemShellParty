@@ -17,10 +17,13 @@ import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /**
+ * 注入器必须保持"单类"形态：DefaultBase64 / defineClass 这类一次只投递一个类的 packer
+ * 无法携带匿名内部类，所以代理处理器由本类实现，0.x 的 childHandler 包装也直接复用本类。
+ *
  * @author ReaJason
  * @since 2024/12/26
  */
-public class SpringWebFluxNettyHandlerInjector {
+public class SpringWebFluxNettyHandlerInjector extends ChannelInitializer<Channel> implements InvocationHandler {
 
     public String getClassName() {
         return "{{className}}";
@@ -41,6 +44,11 @@ public class SpringWebFluxNettyHandlerInjector {
     }
 
     private Class<?> handlerClass;
+
+    /**
+     * 0.7 ~ 0.9 的回退路径：被替换下来的 reactor-netty childHandler。
+     */
+    private ChannelHandler childHandler;
 
     public Object getNettyServer() throws Exception {
         Set<Thread> threads = Thread.getAllStackTraces().keySet();
@@ -90,34 +98,36 @@ public class SpringWebFluxNettyHandlerInjector {
         }
         Object disposableServer = getFieldValue(nettyServer, "val$disposableServer");
         Object config = getFieldValue(disposableServer, "config");
-        Object configurer = Proxy.newProxyInstance(configurerClass.getClassLoader(), new Class[]{configurerClass},
-                new InvocationHandler() {
-                    @Override
-                    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-                        String name = method.getName();
-                        if ("onChannelInit".equals(name)) {
-                            onChannelInit(args[0], (Channel) args[1], (SocketAddress) args[2]);
-                            return null;
-                        }
-                        if ("then".equals(name)) {
-                            // 注入器直接写字段，不会走到组合逻辑；返回自身即可
-                            return proxy;
-                        }
-                        if ("toString".equals(name)) {
-                            return "memshell";
-                        }
-                        if ("hashCode".equals(name)) {
-                            return System.identityHashCode(proxy);
-                        }
-                        if ("equals".equals(name)) {
-                            return proxy == args[0];
-                        }
-                        return null;
-                    }
-                });
+        Object configurer = Proxy.newProxyInstance(configurerClass.getClassLoader(), new Class[]{configurerClass}, this);
         setFieldValue(config, "doOnChannelInit", configurer);
         System.out.println("netty handler injected successfully");
         return true;
+    }
+
+    /**
+     * {@link InvocationHandler} 入口，同时也是 {@link ChannelPipelineConfigurer} 的代理实现。
+     */
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+        String name = method.getName();
+        if ("onChannelInit".equals(name)) {
+            onChannelInit(args[0], (Channel) args[1], (SocketAddress) args[2]);
+            return null;
+        }
+        if ("then".equals(name)) {
+            // 注入器直接写字段，不会走到组合逻辑；返回自身即可
+            return proxy;
+        }
+        if ("toString".equals(name)) {
+            return "memshell";
+        }
+        if ("hashCode".equals(name)) {
+            return System.identityHashCode(proxy);
+        }
+        if ("equals".equals(name)) {
+            return proxy == args[0];
+        }
+        return null;
     }
 
     /**
@@ -147,19 +157,19 @@ public class SpringWebFluxNettyHandlerInjector {
         if (!(childHandler instanceof ChannelInitializer)) {
             throw new IllegalStateException("Unsupported childHandler: " + childHandler.getClass().getName());
         }
-        ChannelHandler wrapper = new ChannelInitializer<Channel>() {
-            @Override
-            protected void initChannel(Channel channel) throws Exception {
-                invokeInitChannel(childHandler, channel);
-                String handlerName = findHttpTrafficHandlerName(channel.pipeline());
-                if (handlerName == null) {
-                    throw new IllegalStateException("httpTrafficHandler not found");
-                }
-                channel.pipeline().addBefore(handlerName, "memshell_handler", (ChannelHandler) handlerClass.newInstance());
-            }
-        };
-        setFieldValue(acceptor, "childHandler", wrapper);
+        this.childHandler = childHandler;
+        setFieldValue(acceptor, "childHandler", this);
         System.out.println("netty handler injected successfully");
+    }
+
+    @Override
+    protected void initChannel(Channel channel) throws Exception {
+        invokeInitChannel(childHandler, channel);
+        String handlerName = findHttpTrafficHandlerName(channel.pipeline());
+        if (handlerName == null) {
+            throw new IllegalStateException("httpTrafficHandler not found");
+        }
+        channel.pipeline().addBefore(handlerName, "memshell_handler", (ChannelHandler) handlerClass.newInstance());
     }
 
     private void invokeInitChannel(ChannelHandler initializer, Channel channel) throws Exception {
