@@ -72,6 +72,9 @@ public class CVE202222963Test {
                 .post(RequestBody.create("test", MediaType.parse("text/plain")))
                 .build();
         try (Response response = new okhttp3.OkHttpClient().newCall(request).execute()) {
+            // 路由表达式走 HTTP header 投递：超过目标服务器 8KB 上限时会被 413 拒绝，
+            // 但 SpEL 注入本身不会执行，后面只会得到 404，必须在这里显式失败。
+            assertNotEquals(413, response.code(), "SpEL payload exceeds the 8KB header limit");
             assertNotEquals(404, response.code());
         }
     }
