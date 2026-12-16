@@ -16,17 +16,17 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.net.SocketAddress;
-import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * NettyHandler 注入器靠两个匿名类兼容 reactor-netty 0.x：动态代理实现
- * {@code ChannelPipelineConfigurer}，以及包装 {@code ServerBootstrapAcceptor.childHandler}
- * 的 {@code ChannelInitializer}。生成器按类名重命名注入器时必须把这两个内部类一起产出，
- * 否则生成后的注入器在目标 JVM 上会 {@code NoClassDefFoundError}。
+ * NettyHandler 注入器必须保持单类形态：DefaultBase64 / defineClass 这类一次只投递一个类的
+ * packer 无法携带匿名内部类。代理处理器改为注入器自身实现 {@link InvocationHandler}，
+ * 0.x 的 childHandler 包装也直接复用注入器（继承 {@link ChannelInitializer}），
+ * 因此生成器不应再产出伴随类，混淆也不能把容器回调改名。
  *
  * @author ReaJason
  */
@@ -35,53 +35,34 @@ class SpringWebFluxNettyHandlerInjectorTest {
     private static final String INJECTOR_CLASS_NAME = "test.GeneratedNettyHandlerInjector";
 
     @Test
-    void generatesAnonymousClasses() {
+    void generatesSingleClass() {
         Map<String, byte[]> innerClasses = newInjectorGenerator().getInnerClassBytes();
 
-        assertTrue(innerClasses.containsKey(INJECTOR_CLASS_NAME + "$1"), "InvocationHandler 匿名类缺失");
-        assertTrue(innerClasses.containsKey(INJECTOR_CLASS_NAME + "$2"), "ChannelInitializer 匿名类缺失");
+        assertTrue(innerClasses.isEmpty(), "注入器不能依赖伴随类，单类 packer 无法投递: " + innerClasses.keySet());
     }
 
     /**
-     * 混淆按方法名白名单保留重写关系；匿名类的 {@code invoke} / {@code initChannel} 一旦被改名，
-     * 动态代理和 Netty 的回调都会失效，这里直接加载混淆后的字节码验证。
+     * 混淆按方法名白名单保留重写关系；{@code invoke} / {@code initChannel} / {@code onChannelInit}
+     * 一旦被改名，动态代理、Netty 回调和 reactor-netty 的挂载都会失效，这里直接加载混淆后的
+     * 字节码验证。
      */
     @Test
-    void obfuscatedAnonymousClassesKeepOverrides() throws Exception {
+    void obfuscatedInjectorKeepsContainerCallbacks() throws Exception {
         InjectorGenerator generator = newInjectorGenerator();
-        byte[] injectorBytes = generator.generate();
-        Map<String, byte[]> innerClasses = generator.getInnerClassBytes();
-
         byte[] obfuscatedInjector = ClassObfuscation.obfuscate(
-                injectorBytes, INJECTOR_CLASS_NAME, 52, ObfuscationTarget.INJECTOR,
-                ObfuscationConfig.enabled(), MethodContracts.INJECTOR_COMMON, innerClasses, false);
+                generator.generate(), INJECTOR_CLASS_NAME, 52, ObfuscationTarget.INJECTOR,
+                ObfuscationConfig.enabled(), MethodContracts.INJECTOR_COMMON, Collections.emptyMap(), false);
 
-        Map<String, byte[]> obfuscatedInnerClasses = new LinkedHashMap<>();
-        for (Map.Entry<String, byte[]> entry : innerClasses.entrySet()) {
-            Map<String, byte[]> relatedClasses = new LinkedHashMap<>(innerClasses);
-            relatedClasses.remove(entry.getKey());
-            relatedClasses.put("injector", injectorBytes);
-            obfuscatedInnerClasses.put(entry.getKey(), ClassObfuscation.obfuscate(
-                    entry.getValue(), entry.getKey(), 52, ObfuscationTarget.INJECTOR,
-                    ObfuscationConfig.enabled(), MethodContracts.CONSERVATIVE, relatedClasses, false));
-        }
+        Class<?> injectorClass = new ByteArrayClassLoader(getClass().getClassLoader(), obfuscatedInjector)
+                .loadClass(INJECTOR_CLASS_NAME);
 
-        ClassLoader loader = new ByteArrayClassLoader(getClass().getClassLoader(),
-                obfuscatedInjector, obfuscatedInnerClasses);
-
-        Class<?> injectorClass = loader.loadClass(INJECTOR_CLASS_NAME);
-        Method onChannelInit = injectorClass.getDeclaredMethod(
-                "onChannelInit", Object.class, Channel.class, SocketAddress.class);
-        assertNotNull(onChannelInit);
-
-        Class<?> invocationHandler = loader.loadClass(INJECTOR_CLASS_NAME + "$1");
-        assertTrue(InvocationHandler.class.isAssignableFrom(invocationHandler));
-        assertNotNull(invocationHandler.getDeclaredMethod(
+        assertTrue(InvocationHandler.class.isAssignableFrom(injectorClass));
+        assertTrue(ChannelInitializer.class.isAssignableFrom(injectorClass));
+        assertNotNull(injectorClass.getDeclaredMethod(
+                "onChannelInit", Object.class, Channel.class, SocketAddress.class));
+        assertNotNull(injectorClass.getDeclaredMethod(
                 "invoke", Object.class, Method.class, Object[].class));
-
-        Class<?> channelInitializer = loader.loadClass(INJECTOR_CLASS_NAME + "$2");
-        assertTrue(ChannelInitializer.class.isAssignableFrom(channelInitializer));
-        assertNotNull(channelInitializer.getDeclaredMethod("initChannel", Channel.class));
+        assertNotNull(injectorClass.getDeclaredMethod("initChannel", Channel.class));
     }
 
     private static InjectorGenerator newInjectorGenerator() {
@@ -100,22 +81,16 @@ class SpringWebFluxNettyHandlerInjectorTest {
 
     private static final class ByteArrayClassLoader extends ClassLoader {
         private final byte[] injectorBytes;
-        private final Map<String, byte[]> innerClasses;
 
-        private ByteArrayClassLoader(ClassLoader parent, byte[] injectorBytes, Map<String, byte[]> innerClasses) {
+        private ByteArrayClassLoader(ClassLoader parent, byte[] injectorBytes) {
             super(parent);
             this.injectorBytes = injectorBytes;
-            this.innerClasses = innerClasses;
         }
 
         @Override
         protected Class<?> findClass(String name) throws ClassNotFoundException {
             if (name.equals(INJECTOR_CLASS_NAME)) {
                 return defineClass(name, injectorBytes, 0, injectorBytes.length);
-            }
-            byte[] bytes = innerClasses.get(name);
-            if (bytes != null) {
-                return defineClass(name, bytes, 0, bytes.length);
             }
             throw new ClassNotFoundException(name);
         }
