@@ -31,7 +31,7 @@ Reactor Netty 下的完整链路如下，注入器沿 `delegate` 找到 `Filteri
 
 ```text
 ReactorHttpHandlerAdapter
-  → WebServerManager.DelayedInitializationHttpHandler
+  → WebServerManager.DelayedInitializationHttpHandler（2.0 ~ 2.2 是 ServerManager）
   → HttpWebHandlerAdapter
   → ExceptionHandlingWebHandler
   → FilteringWebHandler
@@ -45,26 +45,38 @@ WebFlux 应用通常由 Spring Boot 内嵌的 Reactor Netty 启动。注入器�
 
 ```java
 Object nettyWebServer = getFieldValue(thread, "this$0");
-Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler");
+Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler", "handlerAdapter");
 Object httpHandler = getFieldValue(reactorHttpHandlerAdapter, "httpHandler");
-return (FilteringWebHandler) getFieldValue(
-        getFieldValue(getFieldValue(httpHandler, "delegate"), "delegate"), "delegate");
+return (FilteringWebHandler) findWebHandler(httpHandler, "FilteringWebHandler");
 ```
 
-`FilteringWebHandler.chain` 是 final 字段。注入器复制现有过滤器列表，把 shell 插到第 0 位，重建一条 `DefaultWebFilterChain`，再用 `sun.misc.Unsafe` 写回 final 字段：
+从线程到 `FilteringWebHandler` 的层数随 Spring Boot 版本变化：2.0 ~ 2.2 的 `NettyWebServer` 字段是 `handlerAdapter`，其 `httpHandler` 是 `ServerManager`（字段 `handler`）；2.3+ 字段是 `handler`，其 `httpHandler` 是 `DelayedInitializationHttpHandler`（字段 `delegate`）。`findWebHandler` 逐层尝试 `delegate` / `handler` 两个字段名，直到类名命中为止。
+
+拿到 `FilteringWebHandler` 后，Spring 5.1+ 与 5.0 的内部结构不同：
+
+- **5.1+**：持有 `DefaultWebFilterChain chain` 字段，过滤器在 `chain.getFilters()` 里。
+- **5.0**：没有 `chain`，只有 `WebFilter[] filters` 字段。
+
+`chain` 与 `filters` 都是 final 字段。注入器复制现有过滤器列表，把 shell 插到第 0 位，重建一条 `DefaultWebFilterChain`（或新数组），再用 `sun.misc.Unsafe` 写回 final 字段：
 
 ```java
-DefaultWebFilterChain chain = (DefaultWebFilterChain) getFieldValue(webHandler, "chain");
-List<WebFilter> filters = new ArrayList<>(chain.getFilters());
-for (WebFilter filter : filters) {
-    if (filter.getClass().getName().equals(getClassName())) {
+Object chain = getFieldValueOrNull(webHandler, "chain");
+if (chain instanceof DefaultWebFilterChain) {
+    DefaultWebFilterChain defaultWebFilterChain = (DefaultWebFilterChain) chain;
+    List<WebFilter> filters = new ArrayList<>(defaultWebFilterChain.getFilters());
+    if (containsFilter(filters)) {
         return;
     }
+    filters.add(0, (WebFilter) shell);
+    setFinalField(webHandler, "chain",
+            new DefaultWebFilterChain(defaultWebFilterChain.getHandler(), filters));
+} else {
+    WebFilter[] filters = (WebFilter[]) getFieldValue(webHandler, "filters");
+    WebFilter[] newFilters = new WebFilter[filters.length + 1];
+    newFilters[0] = (WebFilter) shell;
+    System.arraycopy(filters, 0, newFilters, 1, filters.length);
+    setFinalField(webHandler, "filters", newFilters);
 }
-filters.add(0, (WebFilter) shell);
-
-DefaultWebFilterChain newChain = new DefaultWebFilterChain(chain.getHandler(), filters);
-setFinalField(webHandler, "chain", newChain);
 ```
 
 `chain.getHandler()` 是链尾的 `DispatcherHandler`，不能丢；否则 WebFilter 链结束后没有处理器。插入第 0 位意味着 shell 先于所有业务 WebFilter 执行。

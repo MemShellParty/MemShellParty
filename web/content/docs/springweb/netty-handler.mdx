@@ -11,22 +11,51 @@ Reactor Netty 的每个连接对应一条 `ChannelPipeline`。HTTP 编解码、S
 
 ## 注入
 
-Spring Boot 的 Netty 服务线程类名包含 `NettyWebServer`（通常是 `NettyWebServer$1`），线程捕获了 `DisposableServer`，合成字段名为 `val$disposableServer`。注入器取该 server 的 config，把 `doOnChannelInit` 替换为注入器自身（实现 `ChannelPipelineConfigurer`）：
+Spring Boot 的 Netty 服务线程类名包含 `NettyWebServer`（通常是 `NettyWebServer$1`），线程捕获了 `DisposableServer`，合成字段名为 `val$disposableServer`。不同版本的 Reactor Netty 暴露的扩展点不同，注入器按顺序尝试两种方式。
+
+**Reactor Netty 1.0+（Spring Boot 2.4+）** 取该 server 的 config，把 `doOnChannelInit` 替换为实现 `ChannelPipelineConfigurer` 的对象：
 
 ```java
 Object config = getFieldValue(getFieldValue(nettyServerThread, "val$disposableServer"), "config");
-setFieldValue(config, "doOnChannelInit", this);
+setFieldValue(config, "doOnChannelInit", configurer);
 ```
 
-每个新连接初始化时，注入器把 shell 插到 `reactor.left.httpTrafficHandler` 之前：
+`ChannelPipelineConfigurer` 在 Reactor Netty 0.x 中不存在，直接 `implements` 会让注入器类在低版本上加载失败（`NoClassDefFoundError`）。因此注入器本身不实现该接口，而是用动态代理在运行时实现：
 
 ```java
-public void onChannelInit(ConnectionObserver observer, Channel channel, SocketAddress remoteAddress) {
-    channel.pipeline().addBefore(
-            "reactor.left.httpTrafficHandler",
-            "memshell_handler",
-            (ChannelHandler) handlerClass.newInstance());
-}
+Class<?> configurerClass = Class.forName("reactor.netty.ChannelPipelineConfigurer", false, classLoader);
+Object configurer = Proxy.newProxyInstance(configurerClass.getClassLoader(),
+        new Class[]{configurerClass}, (proxy, method, args) -> {
+            if ("onChannelInit".equals(method.getName())) {
+                onChannelInit(args[0], (Channel) args[1], (SocketAddress) args[2]);
+            }
+            return null;
+        });
+```
+
+**Reactor Netty 0.7 ~ 0.9（Spring Boot 2.0 ~ 2.3）** 没有这个接口，改为包装 `ServerBootstrapAcceptor` 的 `childHandler`。服务端 `Channel` 的 pipeline 上有 `ServerBootstrapAcceptor`，它的 `childHandler` 是一个 `ChannelInitializer`，负责为新连接装配 Reactor Netty 自己的 handler：
+
+```java
+ChannelHandler childHandler = (ChannelHandler) getFieldValue(acceptor, "childHandler");
+ChannelHandler wrapper = new ChannelInitializer<Channel>() {
+    @Override
+    protected void initChannel(Channel channel) throws Exception {
+        invokeInitChannel(childHandler, channel);   // 先执行 Reactor Netty 的初始化
+        channel.pipeline().addBefore(handlerName, "memshell_handler", shellHandler);
+    }
+};
+setFieldValue(acceptor, "childHandler", wrapper);
+```
+
+Spring Boot 2.0 的线程捕获的是 `BlockingNettyContext` 而非 `DisposableServer`，需要先调用 `getContext()` 拿到 server 再取 `channel()`。
+
+两条路径最终都把 shell 插到 `reactor.left.httpTrafficHandler` 之前：
+
+```java
+channel.pipeline().addBefore(
+        "reactor.left.httpTrafficHandler",
+        "memshell_handler",
+        (ChannelHandler) handlerClass.newInstance());
 ```
 
 此时 pipeline 的关键位置是：
@@ -86,12 +115,12 @@ public class CommandNettyHandler extends ChannelDuplexHandler {
 
 ## 限制
 
-**只对新连接生效。** `doOnChannelInit` 只在连接初始化时执行，注入前已建立的 keep-alive 连接不会获得 shell；需要客户端重新建连，或等待连接池自然轮换。
+**只对新连接生效。** 两种方式都只在连接初始化时执行，注入前已建立的 keep-alive 连接不会获得 shell；需要客户端重新建连，或等待连接池自然轮换。
 
 **只适用于 Reactor Netty。** 注入器依赖 Spring Boot 的 `NettyWebServer` 线程与 `reactor.left.httpTrafficHandler` 这个 pipeline 名称。WebFlux 部署在 Servlet 容器时没有该线程；纯 Reactor Netty 手工启动的应用也不适用。
 
-**pipeline 名称是内部约定。** `reactor.left.httpTrafficHandler` 属于 Reactor Netty 内部命名，升级大版本后需要重新确认。当前在 Spring Boot 2 / 3 / 4 的内嵌 Netty 上可用。
+**pipeline 名称是内部约定。** `reactor.left.httpTrafficHandler` 属于 Reactor Netty 内部命名，升级大版本后需要重新确认。当前在 Spring Boot 2.0 ~ 2.7 / 3 / 4 的内嵌 Netty 上可用。
 
-**会覆盖已有的 channel 初始化钩子。** `doOnChannelInit` 是 server config 上的单个字段，应用若通过 `NettyServerCustomizer` 设置过自己的配置，注入后会被替换。
+**会覆盖已有的 channel 初始化钩子。** `doOnChannelInit` 是 server config 上的单个字段，`childHandler` 也是 `ServerBootstrapAcceptor` 上的单个字段。应用若通过 `NettyServerCustomizer` 设置过自己的配置，注入后会与注入器的包装叠加，而不是被静默忽略。
 
 **没有 URL Pattern。** 壳会看到新连接上的所有 HTTP 请求，是否命中由参数或请求头决定，与 Spring 的路由表无关。

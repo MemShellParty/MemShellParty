@@ -48,9 +48,27 @@ public class SpringWebFluxHandlerMethodInjector {
         for (Thread thread : threads) {
             if (thread.getClass().getName().contains("NettyWebServer")) {
                 Object nettyWebServer = getFieldValue(thread, "this$0");
-                Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler");
+                // Spring Boot 2.3+ 的字段名是 handler，2.0 ~ 2.2 是 handlerAdapter
+                Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler", "handlerAdapter");
                 Object httpHandler = getFieldValue(reactorHttpHandlerAdapter, "httpHandler");
-                return getFieldValue(getFieldValue(getFieldValue(httpHandler, "delegate"), "delegate"), "delegate");
+                // Boot 2.0 ~ 2.2 的 HttpHandler 是 ServerManager（字段 handler），
+                // 2.3+ 是 DelayedInitializationHttpHandler（字段 delegate），
+                // 再往下才是 HttpWebHandlerAdapter / ExceptionHandlingWebHandler / FilteringWebHandler
+                return findWebHandler(httpHandler, "FilteringWebHandler");
+            }
+        }
+        return null;
+    }
+
+    private Object findWebHandler(Object handler, String className) throws Exception {
+        while (handler != null) {
+            if (handler.getClass().getName().contains(className)) {
+                return handler;
+            }
+            try {
+                handler = getFieldValue(handler, "delegate", "handler");
+            } catch (NoSuchFieldException e) {
+                return null;
             }
         }
         return null;
@@ -91,7 +109,9 @@ public class SpringWebFluxHandlerMethodInjector {
             }
         }
         RequestMappingInfo requestMappingInfo = RequestMappingInfo.paths(getUrlPattern()).build();
-        invokeMethod(requestMappingHandlerMapping, "registerHandlerMethod", new Class[]{Object.class, Method.class, RequestMappingInfo.class}, new Object[]{handlerMethod, method, requestMappingInfo});
+        // Spring 5.0 / 5.1 只有 AbstractHandlerMethodMapping 的泛型方法（擦除后是 Object），
+        // 5.2+ 的 RequestMappingHandlerMapping 同时有具体重载和桥方法，统一按 Object 查找
+        invokeMethod(requestMappingHandlerMapping, "registerHandlerMethod", new Class[]{Object.class, Method.class, Object.class}, new Object[]{handlerMethod, method, requestMappingInfo});
         System.out.println("handlerMethod inject successful");
     }
 
@@ -132,17 +152,19 @@ public class SpringWebFluxHandlerMethodInjector {
     }
 
     @SuppressWarnings("all")
-    public static Object getFieldValue(Object obj, String name) throws Exception {
+    public static Object getFieldValue(Object obj, String... names) throws Exception {
         Class<?> clazz = obj.getClass();
         while (clazz != Object.class) {
-            try {
-                Field field = clazz.getDeclaredField(name);
-                field.setAccessible(true);
-                return field.get(obj);
-            } catch (NoSuchFieldException var5) {
-                clazz = clazz.getSuperclass();
+            for (String name : names) {
+                try {
+                    Field field = clazz.getDeclaredField(name);
+                    field.setAccessible(true);
+                    return field.get(obj);
+                } catch (NoSuchFieldException ignored) {
+                }
             }
+            clazz = clazz.getSuperclass();
         }
-        throw new NoSuchFieldException(obj.getClass().getName() + " Field not found: " + name);
+        throw new NoSuchFieldException(obj.getClass().getName() + " Field not found: " + java.util.Arrays.toString(names));
     }
 }

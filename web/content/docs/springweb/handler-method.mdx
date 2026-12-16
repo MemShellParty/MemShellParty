@@ -23,10 +23,21 @@ registerHandlerMethod(handler, method, info);
 注入器先从 Reactor Netty 线程找到 `FilteringWebHandler`，再取它的 `delegate`，也就是 `DispatcherHandler`：
 
 ```java
+Object nettyWebServer = getFieldValue(thread, "this$0");
+Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler", "handlerAdapter");
+Object httpHandler = getFieldValue(reactorHttpHandlerAdapter, "httpHandler");
+Object webHandler = findWebHandler(httpHandler, "FilteringWebHandler");
 Object dispatcherHandler = getFieldValue(webHandler, "delegate");
 List<Object> handlerMappings =
         (List<Object>) invokeMethod(dispatcherHandler, "getHandlerMappings", null, null);
 ```
+
+从线程到 `DispatcherHandler` 的层数随 Spring Boot 版本变化，不能写死固定次数：
+
+- Spring Boot 2.0 ~ 2.2：`NettyWebServer` 的字段是 `handlerAdapter`，其 `httpHandler` 是 `ServerManager`（字段 `handler`）。
+- Spring Boot 2.3+：字段是 `handler`，其 `httpHandler` 是 `DelayedInitializationHttpHandler`（字段 `delegate`）。
+
+`findWebHandler` 因此逐层尝试 `delegate` / `handler` 两个字段名，直到类名命中 `FilteringWebHandler` 为止。
 
 在 HandlerMapping 列表中找到类名包含 `RequestMappingHandlerMapping` 的实例，然后检查是否已经注册过，最后写入新的映射：
 
@@ -41,9 +52,11 @@ for (HandlerMethod value : values) {
 
 RequestMappingInfo info = RequestMappingInfo.paths(getUrlPattern()).build();
 invokeMethod(requestMappingHandlerMapping, "registerHandlerMethod",
-        new Class[]{Object.class, Method.class, RequestMappingInfo.class},
+        new Class[]{Object.class, Method.class, Object.class},
         new Object[]{shell, method, info});
 ```
+
+第三个参数的类型写成 `Object.class` 而不是 `RequestMappingInfo.class`：Spring 5.0 / 5.1 的 `registerHandlerMethod` 只继承 `AbstractHandlerMethodMapping` 的泛型方法，擦除后第三个参数是 `Object`；5.2+ 的 `RequestMappingHandlerMapping` 才有 `RequestMappingInfo` 重载，并额外生成一个 `Object` 的桥方法。按 `Object.class` 查找在两类版本上都能命中。
 
 `javax` / `jakarta` 与这里无关：WebFlux 不依赖 Servlet API，同一份 shell 在 Spring Boot 2 / 3 / 4 下通用。
 

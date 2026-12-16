@@ -48,9 +48,27 @@ public class SpringWebFluxHandlerFunctionInjector {
         for (Thread thread : threads) {
             if (thread.getClass().getName().contains("NettyWebServer")) {
                 Object nettyWebServer = getFieldValue(thread, "this$0");
-                Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler");
+                // Spring Boot 2.3+ 的字段名是 handler，2.0 ~ 2.2 是 handlerAdapter
+                Object reactorHttpHandlerAdapter = getFieldValue(nettyWebServer, "handler", "handlerAdapter");
                 Object httpHandler = getFieldValue(reactorHttpHandlerAdapter, "httpHandler");
-                return getFieldValue(getFieldValue(getFieldValue(httpHandler, "delegate"), "delegate"), "delegate");
+                // Boot 2.0 ~ 2.2 的 HttpHandler 是 ServerManager（字段 handler），
+                // 2.3+ 是 DelayedInitializationHttpHandler（字段 delegate），
+                // 再往下才是 HttpWebHandlerAdapter / ExceptionHandlingWebHandler / FilteringWebHandler
+                return findWebHandler(httpHandler, "FilteringWebHandler");
+            }
+        }
+        return null;
+    }
+
+    private Object findWebHandler(Object handler, String className) throws Exception {
+        while (handler != null) {
+            if (handler.getClass().getName().contains(className)) {
+                return handler;
+            }
+            try {
+                handler = getFieldValue(handler, "delegate", "handler");
+            } catch (NoSuchFieldException e) {
+                return null;
             }
         }
         return null;
@@ -87,7 +105,7 @@ public class SpringWebFluxHandlerFunctionInjector {
 
         if (routerFunction == null) {
             routerFunction = newRouterFunction;
-            RouterFunctions.changeParser(routerFunction, routerFunctionMapping.getPathPatternParser());
+            changeParser(routerFunction, routerFunctionMapping);
         } else {
             try {
                 // 缺陷，没法遍历所有的 RouterFunction 来进行判断，所以一个服务每一次注入都尽量更改 urlPattern
@@ -104,6 +122,15 @@ public class SpringWebFluxHandlerFunctionInjector {
         field.setAccessible(true);
         field.set(routerFunctionMapping, routerFunction);
         System.out.println("routerFunction inject successful");
+    }
+
+    private void changeParser(RouterFunction<?> routerFunction, RouterFunctionMapping routerFunctionMapping) {
+        try {
+            // changeParser / getPathPatternParser 是 Spring 5.3 才有的 API；
+            // 5.0 ~ 5.2 的 RequestPredicates.path 直接使用默认 parser，不需要同步
+            RouterFunctions.changeParser(routerFunction, routerFunctionMapping.getPathPatternParser());
+        } catch (Throwable ignored) {
+        }
     }
 
     @SuppressWarnings("all")
@@ -143,17 +170,19 @@ public class SpringWebFluxHandlerFunctionInjector {
     }
 
     @SuppressWarnings("all")
-    public static Object getFieldValue(Object obj, String name) throws Exception {
+    public static Object getFieldValue(Object obj, String... names) throws Exception {
         Class<?> clazz = obj.getClass();
         while (clazz != Object.class) {
-            try {
-                Field field = clazz.getDeclaredField(name);
-                field.setAccessible(true);
-                return field.get(obj);
-            } catch (NoSuchFieldException var5) {
-                clazz = clazz.getSuperclass();
+            for (String name : names) {
+                try {
+                    Field field = clazz.getDeclaredField(name);
+                    field.setAccessible(true);
+                    return field.get(obj);
+                } catch (NoSuchFieldException ignored) {
+                }
             }
+            clazz = clazz.getSuperclass();
         }
-        throw new NoSuchFieldException(obj.getClass().getName() + " Field not found: " + name);
+        throw new NoSuchFieldException(obj.getClass().getName() + " Field not found: " + java.util.Arrays.toString(names));
     }
 }
