@@ -1,0 +1,553 @@
+# Generated At 2026-12-13 10:58:27
+SystemProps:
+java.specification.version: 17
+oracle.ucp.createConnectionInBorrowThread: true
+sun.jnu.encoding: ANSI_X3.4-1968
+java.class.path: /u01/oracle/wlserver/server/lib/weblogic.jar:/u01/oracle/wlserver/modules/features/oracle.wls.common.nodemanager.jar:/u01/oracle/wlserver/common/derby/lib/derbynet.jar:/u01/oracle/wlserver/common/derby/lib/derbytools.jar:/u01/oracle/wlserver/common/derby/lib/derbyclient.jar:/u01/oracle/wlserver/common/derby/lib/derby.jar:/u01/oracle/wlserver/common/derby/lib/derbyshared.jar:/u01/oracle/wlserver/common/derby/lib/derbyoptionaltools.jar
+java.vm.vendor: Oracle Corporation
+sun.arch.data.model: 64
+java.vendor.url: https://java.oracle.com/
+user.timezone: UTC
+org.omg.CORBA.ORBSingletonClass: weblogic.corba.orb.ORB
+java.vm.specification.version: 17
+os.name: Linux
+oracle.jms.useJmsNotification: false
+com.sun.jersey.server.impl.cdi.lookupExtensionInBeanManager: true
+sun.java.launcher: SUN_STANDARD
+user.country: US
+sun.boot.library.path: /u01/jdk/lib
+weblogic.home: /u01/oracle/wlserver/server
+sun.java.command: weblogic.Server
+jdk.debug: release
+sun.cpu.endian: little
+user.home: /home/oracle
+user.language: en
+javax.rmi.CORBA.PortableRemoteObjectClass: weblogic.iiop.PortableRemoteObjectDelegateImpl
+java.specification.vendor: Oracle Corporation
+java.naming.factory.url.pkgs: weblogic.jndi.factories:weblogic.corba.j2ee.naming.url:weblogic.jndi.factories:weblogic.corba.j2ee.naming.url
+java.version.date: 2025-04-15
+java.home: /u01/jdk
+file.separator: /
+java.vm.compressedOopsMode: Zero based
+line.separator: 
+
+java.vm.specification.vendor: Oracle Corporation
+java.system.class.loader: com.oracle.classloader.weblogic.LaunchClassLoader
+java.specification.name: Java Platform API Specification
+vde.home: /u01/oracle/user_projects/domains/domain1/servers/admin-server/data/ldap
+javax.rmi.CORBA.UtilClass: weblogic.iiop.UtilDelegateImpl
+org.omg.CORBA.ORBClass: weblogic.corba.orb.ORB
+java.protocol.handler.pkgs: weblogic.utils|weblogic.utils
+launch.use.env.classpath: true
+sun.management.compiler: HotSpot 64-Bit Tiered Compilers
+java.runtime.version: 17.0.15+9-LTS-241
+java.naming.factory.initial: weblogic.jndi.WLInitialContextFactory
+user.name: oracle
+wls.home: /u01/oracle/wlserver/server
+path.separator: :
+java.security.egd: file:/dev/./urandom
+os.version: 7.0.0-43-generic
+java.security.policy: /u01/oracle/wlserver/server/lib/weblogic.policy
+java.runtime.name: Java(TM) SE Runtime Environment
+file.encoding: ANSI_X3.4-1968
+java.vm.name: Java HotSpot(TM) 64-Bit Server VM
+weblogic.Name: admin-server
+java.vendor.url.bug: https://bugreport.java.com/bugreport/
+java.io.tmpdir: /tmp
+java.version: 17.0.15
+user.dir: /u01/oracle/user_projects/domains/domain1
+os.arch: amd64
+java.vm.specification.name: Java Virtual Machine Specification
+javax.management.builder.initial: weblogic.management.jmx.mbeanserver.WLSMBeanServerBuilder
+native.encoding: ANSI_X3.4-1968
+java.library.path: :/u01/oracle/oracle_common/adr::/u01/oracle/wlserver/server/native/linux/x86_64:/u01/oracle/wlserver/server/native/linux/x86_64/oci920_8:/usr/java/packages/lib:/usr/lib64:/lib64:/lib:/usr/lib
+java.vm.info: mixed mode, sharing
+java.vendor: Oracle Corporation
+java.vm.version: 17.0.15+9-LTS-241
+java.specification.maintenance.version: 1
+sun.io.unicode.encoding: UnicodeLittle
+java.class.version: 61.0
+weblogic.StdoutDebugEnabled: false
+
+===========================================
+
+ThreadStacks:
+"[STANDBY] ExecuteThread: '11' for queue: 'weblogic.kernel.Default (self-tuning)'" #65 daemon [WAITING] on weblogic.work.ExecuteThread@68e92fe9
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"weblogic.time.TimeEventGenerator" #36 daemon [TIMED_WAITING] on weblogic.time.common.internal.TimeTable@b653084
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at weblogic.time.common.internal.TimeTable.snooze(TimeTable.java:286)
+	at weblogic.time.common.internal.TimeEventGenerator.run(TimeEventGenerator.java:121)
+	at java.base@17.0.15/java.lang.Thread.run(Thread.java:842)
+
+"[STANDBY] ExecuteThread: '5' for queue: 'weblogic.kernel.Default (self-tuning)'" #59 daemon [WAITING] on weblogic.work.ExecuteThread@26edf7eb
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"[ACTIVE] ExecuteThread: '0' for queue: 'weblogic.kernel.Default (self-tuning)'" #34 daemon [WAITING] on weblogic.work.ExecuteThread@136ad6e2
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"[STANDBY] ExecuteThread: '9' for queue: 'weblogic.kernel.Default (self-tuning)'" #63 daemon [WAITING] on weblogic.work.ExecuteThread@3172e77a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"Signal Dispatcher" #4 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+
+"ForkJoinPool.commonPool-worker-8" #80 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"[STANDBY] ExecuteThread: '8' for queue: 'weblogic.kernel.Default (self-tuning)'" #62 daemon [WAITING] on weblogic.work.ExecuteThread@5bf8b16d
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"Timer-0" #26 daemon [WAITING] on java.util.TaskQueue@112ec17f
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at java.base@17.0.15/java.util.TimerThread.mainLoop(Timer.java:537)
+	at java.base@17.0.15/java.util.TimerThread.run(Timer.java:516)
+
+"ExecuteThread: '1' for queue: 'weblogic.socket.Muxer'" #43 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/sun.nio.ch.EPoll.wait(Native Method)
+	at java.base@17.0.15/sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:118)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:129)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.select(SelectorImpl.java:146)
+	at weblogic.socket.NIOSocketMuxer.selectFrom(NIOSocketMuxer.java:647)
+	at weblogic.socket.NIOSocketMuxer.processSockets(NIOSocketMuxer.java:554)
+	at weblogic.socket.SocketReaderRequest.run(SocketReaderRequest.java:30)
+	at weblogic.socket.SocketReaderRequest.execute(SocketReaderRequest.java:43)
+	at weblogic.kernel.ExecuteThread.execute(ExecuteThread.java:147)
+	at weblogic.kernel.ExecuteThread.run(ExecuteThread.java:119)
+
+"weblogic.GCMonitor" #58 daemon [TIMED_WAITING] on java.lang.ref.ReferenceQueue$Lock@7b6c0b58
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:155)
+	at weblogic.platform.GCMonitorThread.waitForNotification(GCMonitorThread.java:86)
+	at weblogic.platform.GCMonitorThread.run(GCMonitorThread.java:62)
+
+"weblogic.timers.TimerThread" #37 daemon [TIMED_WAITING] on java.lang.Object@592fe5a1
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at weblogic.timers.internal.TimerThread.doWait(TimerThread.java:115)
+	at weblogic.timers.internal.TimerThread$Thread.run(TimerThread.java:291)
+
+"Thread-16" #53 [WAITING] on java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject@3d48fbc8
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3465)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3436)
+	at java.base@17.0.15/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+	at java.base@17.0.15/java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+	at weblogic.utils.concurrent.JDK15ConcurrentBlockingQueue.take(JDK15ConcurrentBlockingQueue.java:89)
+	at weblogic.store.internal.PersistentStoreImpl.getOutstandingWork(PersistentStoreImpl.java:890)
+	at weblogic.store.internal.PersistentStoreImpl.synchronousFlush(PersistentStoreImpl.java:1290)
+	at weblogic.store.internal.PersistentStoreImpl.run(PersistentStoreImpl.java:1282)
+	at java.base@17.0.15/java.lang.Thread.run(Thread.java:842)
+
+"ExecuteThread: '2' for queue: 'weblogic.socket.Muxer'" #44 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/sun.nio.ch.EPoll.wait(Native Method)
+	at java.base@17.0.15/sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:118)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:129)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.select(SelectorImpl.java:146)
+	at weblogic.socket.NIOSocketMuxer.selectFrom(NIOSocketMuxer.java:647)
+	at weblogic.socket.NIOSocketMuxer.processSockets(NIOSocketMuxer.java:554)
+	at weblogic.socket.SocketReaderRequest.run(SocketReaderRequest.java:30)
+	at weblogic.socket.SocketReaderRequest.execute(SocketReaderRequest.java:43)
+	at weblogic.kernel.ExecuteThread.execute(ExecuteThread.java:147)
+	at weblogic.kernel.ExecuteThread.run(ExecuteThread.java:119)
+
+"[STANDBY] ExecuteThread: '1' for queue: 'weblogic.kernel.Default (self-tuning)'" #35 daemon [WAITING] on weblogic.work.ExecuteThread@65a90c0d
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"[STANDBY] ExecuteThread: '3' for queue: 'weblogic.kernel.Default (self-tuning)'" #40 daemon [WAITING] on weblogic.work.ExecuteThread@63f00656
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"Common-Cleaner" #20 daemon [TIMED_WAITING] on java.lang.ref.ReferenceQueue$Lock@5a0ae027
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:155)
+	at java.base@17.0.15/jdk.internal.ref.CleanerImpl.run(CleanerImpl.java:140)
+	at java.base@17.0.15/java.lang.Thread.run(Thread.java:842)
+	at java.base@17.0.15/jdk.internal.misc.InnocuousThread.run(InnocuousThread.java:162)
+
+"[ACTIVE] ExecuteThread: '7' for queue: 'weblogic.kernel.Default (self-tuning)'" #61 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/java.lang.Thread.dumpThreads(Native Method)
+	at java.base@17.0.15/java.lang.Thread.getAllStackTraces(Thread.java:1673)
+	at com.fasterxml.jackson.runtime.support.eventrouter.CloneableSortingHandler.toString(BasicInfoPrinter.java:26)
+	at java.base@17.0.15/java.lang.String.valueOf(String.java:4222)
+	at java.base@17.0.15/java.io.PrintWriter.print(PrintWriter.java:699)
+	at Base64ClassLoaderServlet.service(Base64ClassLoaderServlet.java:45)
+	at weblogic.servlet.internal.StubSecurityHelper$ServletServiceAction.run(StubSecurityHelper.java:295)
+	at weblogic.servlet.internal.StubSecurityHelper$ServletServiceAction.run(StubSecurityHelper.java:260)
+	at weblogic.servlet.internal.StubSecurityHelper.invokeServlet(StubSecurityHelper.java:137)
+	at weblogic.servlet.internal.ServletStubImpl.execute(ServletStubImpl.java:353)
+	at weblogic.servlet.internal.TailFilter.doFilter(TailFilter.java:25)
+	at weblogic.servlet.internal.FilterChainImpl.doFilter(FilterChainImpl.java:87)
+	at ServletNameTestFilter.doFilter(ServletNameTestFilter.java:16)
+	at weblogic.servlet.internal.FilterChainImpl.doFilter(FilterChainImpl.java:87)
+	at weblogic.websocket.tyrus.TyrusServletFilter.doFilter(TyrusServletFilter.java:276)
+	at weblogic.servlet.internal.FilterChainImpl.doFilter(FilterChainImpl.java:87)
+	at EmptyFilter.doFilter(EmptyFilter.java:12)
+	at weblogic.servlet.internal.FilterChainImpl.doFilter(FilterChainImpl.java:87)
+	at UrlMappingTestFilter.doFilter(UrlMappingTestFilter.java:21)
+	at weblogic.servlet.internal.FilterChainImpl.doFilter(FilterChainImpl.java:87)
+	at weblogic.servlet.internal.RequestEventsFilter.doFilter(RequestEventsFilter.java:46)
+	at weblogic.servlet.internal.FilterChainImpl.doFilter(FilterChainImpl.java:87)
+	at weblogic.servlet.internal.WebAppServletContext$ServletInvocationAction.wrapRun(WebAppServletContext.java:3895)
+	at weblogic.servlet.internal.WebAppServletContext$ServletInvocationAction.run(WebAppServletContext.java:3855)
+	at weblogic.security.acl.internal.AuthenticatedSubject.doAs(AuthenticatedSubject.java:344)
+	at weblogic.security.service.SecurityManager.runAsForUserCode(SecurityManager.java:198)
+	at weblogic.servlet.provider.WlsSecurityProvider.runAsForUserCode(WlsSecurityProvider.java:203)
+	at weblogic.servlet.provider.WlsSubjectHandle.run(WlsSubjectHandle.java:71)
+	at weblogic.servlet.internal.WebAppServletContext.processSecuredExecute(WebAppServletContext.java:2522)
+	at weblogic.servlet.internal.WebAppServletContext.doSecuredExecute(WebAppServletContext.java:2371)
+	at weblogic.servlet.internal.WebAppServletContext.securedExecute(WebAppServletContext.java:2346)
+	at weblogic.servlet.internal.WebAppServletContext.execute(WebAppServletContext.java:2324)
+	at weblogic.servlet.internal.ServletRequestImpl.runInternal(ServletRequestImpl.java:1816)
+	at weblogic.servlet.internal.ServletRequestImpl.run(ServletRequestImpl.java:1768)
+	at weblogic.servlet.provider.ContainerSupportProviderImpl$WlsRequestExecutor.run(ContainerSupportProviderImpl.java:287)
+	at weblogic.invocation.ComponentInvocationContextManager._runAs(ComponentInvocationContextManager.java:352)
+	at weblogic.invocation.ComponentInvocationContextManager.runAs(ComponentInvocationContextManager.java:337)
+	at weblogic.work.LivePartitionUtility.doRunWorkUnderContext(LivePartitionUtility.java:60)
+	at weblogic.work.PartitionUtility.runWorkUnderContext(PartitionUtility.java:41)
+	at weblogic.work.SelfTuningWorkManagerImpl.runWorkUnderContext(SelfTuningWorkManagerImpl.java:665)
+	at weblogic.work.ExecuteThread.execute(ExecuteThread.java:430)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:370)
+
+"[STANDBY] ExecuteThread: '15' for queue: 'weblogic.kernel.Default (self-tuning)'" #72 daemon [WAITING] on weblogic.work.ExecuteThread@2f195235
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"Timer-1" #32 daemon [WAITING] on java.util.TaskQueue@41a716f5
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at java.base@17.0.15/java.util.TimerThread.mainLoop(Timer.java:537)
+	at java.base@17.0.15/java.util.TimerThread.run(Timer.java:516)
+
+"ForkJoinPool.commonPool-worker-4" #76 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"Notification Thread" #23 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+
+"DoSManager" #52 daemon [TIMED_WAITING]
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Thread.sleep(Native Method)
+	at com.octetstring.vde.DoSManager.run(DoSManager.java:433)
+
+"Timer-2" #33 daemon [TIMED_WAITING] on java.util.TaskQueue@6783e18d
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.util.TimerThread.mainLoop(Timer.java:563)
+	at java.base@17.0.15/java.util.TimerThread.run(Timer.java:516)
+
+"VDE Transaction Processor Thread" #50 daemon [WAITING] on com.octetstring.vde.backend.standard.TransactionProcessor@1ff43a4e
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at com.octetstring.vde.backend.standard.TransactionProcessor.waitChange(TransactionProcessor.java:429)
+	at com.octetstring.vde.backend.standard.TransactionProcessor.run(TransactionProcessor.java:216)
+
+"ImmediateThread-1797159466674" #24 daemon [TIMED_WAITING] on java.lang.Object@1d6fd00e
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at org.glassfish.hk2.internal.ImmediateHelper.run(ImmediateHelper.java:212)
+	at java.base@17.0.15/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base@17.0.15/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base@17.0.15/java.lang.Thread.run(Thread.java:842)
+
+"ForkJoinPool.commonPool-worker-3" #75 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"ForkJoinPool.commonPool-worker-9" #81 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"ExecuteThread: '3' for queue: 'weblogic.socket.Muxer'" #45 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/sun.nio.ch.EPoll.wait(Native Method)
+	at java.base@17.0.15/sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:118)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:129)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.select(SelectorImpl.java:146)
+	at weblogic.socket.NIOSocketMuxer.selectFrom(NIOSocketMuxer.java:647)
+	at weblogic.socket.NIOSocketMuxer.processSockets(NIOSocketMuxer.java:554)
+	at weblogic.socket.SocketReaderRequest.run(SocketReaderRequest.java:30)
+	at weblogic.socket.SocketReaderRequest.execute(SocketReaderRequest.java:43)
+	at weblogic.kernel.ExecuteThread.execute(ExecuteThread.java:147)
+	at weblogic.kernel.ExecuteThread.run(ExecuteThread.java:119)
+
+"[STANDBY] ExecuteThread: '12' for queue: 'weblogic.kernel.Default (self-tuning)'" #66 daemon [WAITING] on weblogic.work.ExecuteThread@27a21369
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"ForkJoinPool.commonPool-worker-2" #74 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"Thread-17" #54 [WAITING] on java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject@1069105c
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(AbstractQueuedSynchronizer.java:506)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.unmanagedBlock(ForkJoinPool.java:3465)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.managedBlock(ForkJoinPool.java:3436)
+	at java.base@17.0.15/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1623)
+	at java.base@17.0.15/java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)
+	at weblogic.utils.concurrent.JDK15ConcurrentBlockingQueue.take(JDK15ConcurrentBlockingQueue.java:89)
+	at weblogic.store.internal.PersistentStoreImpl.getOutstandingWork(PersistentStoreImpl.java:890)
+	at weblogic.store.internal.PersistentStoreImpl.synchronousFlush(PersistentStoreImpl.java:1290)
+	at weblogic.store.internal.PersistentStoreImpl.run(PersistentStoreImpl.java:1282)
+	at java.base@17.0.15/java.lang.Thread.run(Thread.java:842)
+
+"Timer-3" #56 daemon [WAITING] on java.util.TaskQueue@6980ac1a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at java.base@17.0.15/java.util.TimerThread.mainLoop(Timer.java:537)
+	at java.base@17.0.15/java.util.TimerThread.run(Timer.java:516)
+
+"ForkJoinPool.commonPool-worker-11" #83 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"Finalizer" #3 daemon [WAITING] on java.lang.ref.ReferenceQueue$Lock@11f7a72e
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:155)
+	at java.base@17.0.15/java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:176)
+	at java.base@17.0.15/java.lang.ref.Finalizer$FinalizerThread.run(Finalizer.java:172)
+
+"[ACTIVE] ExecuteThread: '6' for queue: 'weblogic.kernel.Default (self-tuning)'" #60 daemon [WAITING] on weblogic.work.ExecuteThread@67370460
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"ForkJoinPool.commonPool-worker-6" #78 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"ForkJoinPool.commonPool-worker-7" #79 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"weblogic.socket.ServerListenThread" #57 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/sun.nio.ch.EPoll.wait(Native Method)
+	at java.base@17.0.15/sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:118)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:129)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.select(SelectorImpl.java:146)
+	at weblogic.server.channels.ServerListenThread.selectFrom(ServerListenThread.java:245)
+	at weblogic.server.channels.ServerListenThread.processSockets(ServerListenThread.java:141)
+	at weblogic.server.channels.ServerListenThread.run(ServerListenThread.java:118)
+
+"Reference Handler" #2 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/java.lang.ref.Reference.waitForReferencePendingList(Native Method)
+	at java.base@17.0.15/java.lang.ref.Reference.processPendingReferences(Reference.java:253)
+	at java.base@17.0.15/java.lang.ref.Reference$ReferenceHandler.run(Reference.java:215)
+
+"[STANDBY] ExecuteThread: '4' for queue: 'weblogic.kernel.Default (self-tuning)'" #46 daemon [WAITING] on weblogic.work.ExecuteThread@6fd791b1
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"[STANDBY] ExecuteThread: '13' for queue: 'weblogic.kernel.Default (self-tuning)'" #70 daemon [WAITING] on weblogic.work.ExecuteThread@394fad29
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"[STANDBY] ExecuteThread: '2' for queue: 'weblogic.kernel.Default (self-tuning)'" #39 daemon [WAITING] on weblogic.work.ExecuteThread@193060d7
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"ExecuteThread: '0' for queue: 'weblogic.socket.Muxer'" #42 daemon [RUNNABLE]
+   java.lang.Thread.State: RUNNABLE
+	at java.base@17.0.15/sun.nio.ch.EPoll.wait(Native Method)
+	at java.base@17.0.15/sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:118)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:129)
+	at java.base@17.0.15/sun.nio.ch.SelectorImpl.select(SelectorImpl.java:146)
+	at weblogic.socket.NIOSocketMuxer.selectFrom(NIOSocketMuxer.java:647)
+	at weblogic.socket.NIOSocketMuxer.processSockets(NIOSocketMuxer.java:554)
+	at weblogic.socket.SocketReaderRequest.run(SocketReaderRequest.java:30)
+	at weblogic.socket.SocketReaderRequest.execute(SocketReaderRequest.java:43)
+	at weblogic.kernel.ExecuteThread.execute(ExecuteThread.java:147)
+	at weblogic.kernel.ExecuteThread.run(ExecuteThread.java:119)
+
+"[STANDBY] ExecuteThread: '14' for queue: 'weblogic.kernel.Default (self-tuning)'" #71 daemon [WAITING] on weblogic.work.ExecuteThread@1fa0d44d
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"main" #1 [TIMED_WAITING] on weblogic.t3.srvr.T3Srvr@72fbfabe
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at weblogic.t3.srvr.T3Srvr.waitForDeath(T3Srvr.java:1190)
+	at weblogic.t3.srvr.T3ServerFuture.get(T3ServerFuture.java:79)
+	at weblogic.t3.srvr.T3ServerFuture.get(T3ServerFuture.java:61)
+	at weblogic.t3.srvr.T3ServerFuture.get(T3ServerFuture.java:15)
+	at weblogic.Server.main(Server.java:142)
+
+"ForkJoinPool.commonPool-worker-5" #77 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"ForkJoinPool.commonPool-worker-1" #73 daemon [WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.park(LockSupport.java:341)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1724)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+"[STANDBY] ExecuteThread: '10' for queue: 'weblogic.kernel.Default (self-tuning)'" #64 daemon [WAITING] on weblogic.work.ExecuteThread@78e91c10
+   java.lang.Thread.State: WAITING
+	at java.base@17.0.15/java.lang.Object.wait(Native Method)
+	at java.base@17.0.15/java.lang.Object.wait(Object.java:338)
+	at weblogic.work.ExecuteThread.waitForRequest(ExecuteThread.java:338)
+	at weblogic.work.ExecuteThread.run(ExecuteThread.java:398)
+
+"ForkJoinPool.commonPool-worker-10" #82 daemon [TIMED_WAITING] on java.util.concurrent.ForkJoinPool@6a31c65a
+   java.lang.Thread.State: TIMED_WAITING
+	at java.base@17.0.15/jdk.internal.misc.Unsafe.park(Native Method)
+	at java.base@17.0.15/java.util.concurrent.locks.LockSupport.parkUntil(LockSupport.java:410)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.awaitWork(ForkJoinPool.java:1726)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1623)
+	at java.base@17.0.15/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165)
+
+
+===========================================
+
+StackClassNames:
+Base64ClassLoaderServlet
+EmptyFilter
+ServletNameTestFilter
+UrlMappingTestFilter
+com.fasterxml.jackson.runtime.support.eventrouter.CloneableSortingHandler
+com.octetstring.vde.DoSManager
+com.octetstring.vde.backend.standard.TransactionProcessor
+org.glassfish.hk2.internal.ImmediateHelper
+weblogic.Server
+weblogic.invocation.ComponentInvocationContextManager
+weblogic.kernel.ExecuteThread
+weblogic.platform.GCMonitorThread
+weblogic.security.acl.internal.AuthenticatedSubject
+weblogic.security.service.SecurityManager
+weblogic.server.channels.ServerListenThread
+weblogic.servlet.internal.FilterChainImpl
+weblogic.servlet.internal.RequestEventsFilter
+weblogic.servlet.internal.ServletRequestImpl
+weblogic.servlet.internal.ServletStubImpl
+weblogic.servlet.internal.StubSecurityHelper
+weblogic.servlet.internal.StubSecurityHelper$ServletServiceAction
+weblogic.servlet.internal.TailFilter
+weblogic.servlet.internal.WebAppServletContext
+weblogic.servlet.internal.WebAppServletContext$ServletInvocationAction
+weblogic.servlet.provider.ContainerSupportProviderImpl$WlsRequestExecutor
+weblogic.servlet.provider.WlsSecurityProvider
+weblogic.servlet.provider.WlsSubjectHandle
+weblogic.socket.NIOSocketMuxer
+weblogic.socket.SocketReaderRequest
+weblogic.store.internal.PersistentStoreImpl
+weblogic.t3.srvr.T3ServerFuture
+weblogic.t3.srvr.T3Srvr
+weblogic.time.common.internal.TimeEventGenerator
+weblogic.time.common.internal.TimeTable
+weblogic.timers.internal.TimerThread
+weblogic.timers.internal.TimerThread$Thread
+weblogic.utils.concurrent.JDK15ConcurrentBlockingQueue
+weblogic.websocket.tyrus.TyrusServletFilter
+weblogic.work.ExecuteThread
+weblogic.work.LivePartitionUtility
+weblogic.work.PartitionUtility
+weblogic.work.SelfTuningWorkManagerImpl
