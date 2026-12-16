@@ -8,6 +8,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
@@ -97,12 +98,13 @@ public class SpringWebMvcInterceptorInjector {
             }
             Object request = invokeMethod(requestAttributes, "getRequest");
             Object context = invokeMethod(request, "getAttribute", new Class[]{String.class}, new Object[]{"org.springframework.web.servlet.DispatcherServlet.CONTEXT"});
+            context = findContextWithHandlerMapping(context);
             if (context != null) {
                 return context;
             }
             Object servletContext = invokeMethod(request, "getServletContext");
             context = invokeMethod(servletContext, "getAttribute", new Class[]{String.class}, new Object[]{"org.springframework.web.context.WebApplicationContext.ROOT"});
-            return hasMvcBeans(context) ? context : null;
+            return findContextWithHandlerMapping(context);
         } catch (Throwable ignored) {
             return null;
         }
@@ -137,19 +139,16 @@ public class SpringWebMvcInterceptorInjector {
                 return null;
             }
             Class<?> webApplicationContextClass = classLoader.loadClass("org.springframework.web.context.WebApplicationContext");
-            Object firstWebContext = null;
             for (Object context : (Set<Object>) contexts) {
                 if (context == null || !webApplicationContextClass.isAssignableFrom(context.getClass())) {
                     continue;
                 }
-                if (hasMvcBeans(context)) {
-                    return context;
-                }
-                if (firstWebContext == null) {
-                    firstWebContext = context;
+                Object mvcContext = findContextWithHandlerMapping(context);
+                if (mvcContext != null) {
+                    return mvcContext;
                 }
             }
-            return firstWebContext;
+            return null;
         } catch (Throwable ignored) {
             return null;
         }
@@ -158,7 +157,7 @@ public class SpringWebMvcInterceptorInjector {
     private Object getContextFromContextLoader(ClassLoader classLoader) {
         try {
             Object context = invokeMethod(classLoader.loadClass("org.springframework.web.context.ContextLoader"), "getCurrentWebApplicationContext");
-            return hasMvcBeans(context) ? context : null;
+            return findContextWithHandlerMapping(context);
         } catch (Throwable ignored) {
             return null;
         }
@@ -168,10 +167,14 @@ public class SpringWebMvcInterceptorInjector {
     private Object getContextFromLiveBeansView(ClassLoader classLoader) {
         try {
             Object applicationContexts = getFieldValue(classLoader.loadClass("org.springframework.context.support.LiveBeansView").newInstance(), "applicationContexts");
-            if (applicationContexts != null && !((Set<Object>) applicationContexts).isEmpty()) {
-                Object context = ((Set<Object>) applicationContexts).iterator().next();
-                if (classLoader.loadClass("org.springframework.web.context.WebApplicationContext").isAssignableFrom(context.getClass())) {
-                    return hasMvcBeans(context) ? context : null;
+            if (applicationContexts != null) {
+                for (Object context : (Set<Object>) applicationContexts) {
+                    if (context != null && classLoader.loadClass("org.springframework.web.context.WebApplicationContext").isAssignableFrom(context.getClass())) {
+                        Object mvcContext = findContextWithHandlerMapping(context);
+                        if (mvcContext != null) {
+                            return mvcContext;
+                        }
+                    }
                 }
             }
         } catch (Throwable ignored) {
@@ -246,8 +249,9 @@ public class SpringWebMvcInterceptorInjector {
                 Object request = invokeMethod(attributes, "getRequest");
                 Object context = invokeMethod(request, "getAttribute", new Class[]{String.class},
                         new Object[]{"org.springframework.web.servlet.DispatcherServlet.CONTEXT"});
-                if (hasMvcBeans(context)) {
-                    return context;
+                Object mvcContext = findContextWithHandlerMapping(context);
+                if (mvcContext != null) {
+                    return mvcContext;
                 }
             }
         } catch (Throwable ignored) {
@@ -255,15 +259,56 @@ public class SpringWebMvcInterceptorInjector {
         return null;
     }
 
-    private boolean hasMvcBeans(Object context) {
-        if (context == null) {
-            return false;
+    private Object findContextWithHandlerMapping(Object context) {
+        for (Object current = context; current != null; current = getParent(current)) {
+            if (getHandlerMapping(current) != null) {
+                return current;
+            }
+        }
+        return null;
+    }
+
+    private Object getHandlerMapping(Object context) {
+        final Class<?> mappingClass;
+        try {
+            mappingClass = context.getClass().getClassLoader()
+                    .loadClass("org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping");
+        } catch (Throwable ignored) {
+            return null;
+        }
+        if (isLocalBean(context, "requestMappingHandlerMapping")) {
+            try {
+                Object mapping = invokeMethod(context, "getBean", new Class[]{String.class},
+                        new Object[]{"requestMappingHandlerMapping"});
+                if (mappingClass.isInstance(mapping)) {
+                    return mapping;
+                }
+            } catch (Throwable ignored) {
+            }
         }
         try {
-            return Boolean.TRUE.equals(invokeMethod(context, "containsBean", new Class[]{String.class},
-                    new Object[]{"requestMappingHandlerMapping"}));
+            Map<?, ?> mappings = (Map<?, ?>) invokeMethod(context, "getBeansOfType",
+                    new Class[]{Class.class, boolean.class, boolean.class}, new Object[]{mappingClass, true, true});
+            return mappings.isEmpty() ? null : mappings.values().iterator().next();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private boolean isLocalBean(Object context, String name) {
+        try {
+            return Boolean.TRUE.equals(invokeMethod(context, "containsLocalBean", new Class[]{String.class},
+                    new Object[]{name}));
         } catch (Throwable ignored) {
             return false;
+        }
+    }
+
+    private Object getParent(Object context) {
+        try {
+            return invokeMethod(context, "getParent");
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -307,7 +352,10 @@ public class SpringWebMvcInterceptorInjector {
 
     @SuppressWarnings("unchecked")
     public void inject(Object context, Object interceptor) throws Exception {
-        Object abstractHandlerMapping = invokeMethod(context, "getBean", new Class[]{String.class}, new Object[]{"requestMappingHandlerMapping"});
+        Object abstractHandlerMapping = getHandlerMapping(findContextWithHandlerMapping(context));
+        if (abstractHandlerMapping == null) {
+            throw new IllegalStateException("RequestMappingHandlerMapping not found in the web application context or its parents");
+        }
         List<Object> adaptedInterceptors = (List<Object>) getFieldValue(abstractHandlerMapping, "adaptedInterceptors");
         for (Object adaptedInterceptor : adaptedInterceptors) {
             if (adaptedInterceptor.getClass().getName().equals(getClassName())) {

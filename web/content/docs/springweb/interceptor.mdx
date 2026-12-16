@@ -25,11 +25,10 @@ mappedHandler.applyPostHandle(processedRequest, response, mv);
 
 `RequestMappingHandlerMapping` 继承 `AbstractHandlerMapping`。应用启动时 `initInterceptors` 把 `WebMvcConfigurer.addInterceptors` 注册的拦截器整理进 `adaptedInterceptors`，每次 `getHandler` 都会把它复制到新的 `HandlerExecutionChain.interceptorList`。
 
-注入器不经过 Spring 的注册 API，直接拿到 `requestMappingHandlerMapping` bean，把 shell 追加到 `adaptedInterceptors` 末尾：
+注入器不经过 Spring 的注册 API，先在当前上下文查找默认的 `requestMappingHandlerMapping` bean，找不到时再按 `RequestMappingHandlerMapping` 类型查找，并沿父上下文继续查找。拿到 HandlerMapping 后，把 shell 追加到 `adaptedInterceptors` 末尾：
 
 ```java
-Object mapping = invokeMethod(context, "getBean",
-        new Class[]{String.class}, new Object[]{"requestMappingHandlerMapping"});
+Object mapping = getHandlerMapping(findContextWithHandlerMapping(context));
 List<Object> adaptedInterceptors =
         (List<Object>) getFieldValue(mapping, "adaptedInterceptors");
 for (Object adaptedInterceptor : adaptedInterceptors) {
@@ -52,7 +51,7 @@ Object context = invokeMethod(request, "getAttribute",
         new Object[]{"org.springframework.web.servlet.DispatcherServlet.CONTEXT"});
 ```
 
-注入器本身运行在漏洞入口的请求线程里，`RequestContextHolder` 可以直接拿到当前请求及其 `DispatcherServlet.CONTEXT` 属性。无法在请求线程触发时，只依赖 Spring 自身的全局注册表，按以下顺序回退：
+注入器本身运行在漏洞入口的请求线程里，`RequestContextHolder` 可以直接拿到当前请求及其 `DispatcherServlet.CONTEXT` 属性。当前 Servlet 上下文没有目标 Bean 时，会继续查找父上下文。无法在请求线程触发时，只依赖 Spring 自身的全局注册表，按以下顺序回退：
 
 1. Spring Boot：`SpringApplication.shutdownHook.contexts` 保存了 `SpringApplication.run` 创建的上下文，与底层 Web 容器无关；
 2. `ContextLoader.getCurrentWebApplicationContext()`，对 `ContextLoaderListener` 初始化的传统 WAR 在后台线程也有效；
@@ -98,6 +97,6 @@ public class CommandInterceptor implements AsyncHandlerInterceptor {
 
 **排在业务拦截器之后。** 注入器只做 `add`，shell 在 `adaptedInterceptors` 末尾。`WebMvcConfigurer` 注册的鉴权拦截器先执行，被拒绝的请求到不了 shell；如果鉴权在 Servlet Filter（Spring Security、Shiro）里，整个 DispatcherServlet 都在它后面，Interceptor 马绕不过去。
 
-**依赖 bean 名。** 注入器按 `requestMappingHandlerMapping` 这个默认 bean 名取 HandlerMapping。应用自行注册或重命名该 bean 时注入会失败。
+**依赖 `RequestMappingHandlerMapping`。** 注入器优先按默认 bean 名 `requestMappingHandlerMapping` 查找，也支持自定义 bean 名及父上下文中的 HandlerMapping；不包含该类型 HandlerMapping 的 WebMVC 配置不适用。
 
 **javax / jakarta 两种挂载类型。** Spring WebMVC 3.x ~ 5.x、Spring Boot 1.x / 2.x 选择 `Interceptor`；Spring WebMVC 6.x、Spring Boot 3.x / 4.x 选择 `JakartaInterceptor`。两者使用同一份注入器，shell 源码按 `javax.servlet` 编写，生成时由 `JakartaPostProcessor` 统一重写到 `jakarta.servlet`。
