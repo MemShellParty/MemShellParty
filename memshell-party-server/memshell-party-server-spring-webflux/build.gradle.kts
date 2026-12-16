@@ -22,7 +22,8 @@ dependencies {
     // 父链接口（InitializingBean、ApplicationObjectSupport…）时需要这些签名；生成引擎只按字节
     // 解析模板自身，不解析这些父链，所以编译期够用即可，不进运行时
     compileOnly(libs.spring.context)
-    // reactor-netty 只提供模板父类签名；DNS/原生传输等可选实现不参与生成，断开后显著缩小 fat jar
+    // 注入器模板只用 io.netty.channel.*（经 reactor-netty-core 传递提供）；DNS/原生传输等
+    // 可选实现不参与生成，断开后显著缩小 fat jar
     implementation(libs.reactor.netty.core) {
         exclude(group = "io.netty", module = "netty-resolver-dns")
         exclude(group = "io.netty", module = "netty-codec-dns")
@@ -31,4 +32,9 @@ dependencies {
         exclude(group = "io.netty", module = "netty-resolver-dns-native-macos")
         exclude(group = "io.netty", module = "netty-resolver-dns-classes-macos")
     }
+    // NettyHandler 注入器用匿名 ChannelInitializer / InvocationHandler 兼容 reactor-netty 0.x，
+    // 生成器必须把这两个内部类一起改名产出，否则生成后的注入器在目标 JVM 上 NoClassDefFoundError
+    testImplementation(project(":memshell-party-core"))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }

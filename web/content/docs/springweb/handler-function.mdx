@@ -26,7 +26,7 @@ RouterFunction<ServerResponse> newRouterFunction = RouterFunctions.route(
 
 if (routerFunction == null) {
     routerFunction = newRouterFunction;
-    RouterFunctions.changeParser(routerFunction, routerFunctionMapping.getPathPatternParser());
+    changeParser(routerFunction, routerFunctionMapping);
 } else {
     try {
         HandlerFunction<?> handlerFunction = (HandlerFunction<?>) getFieldValue(routerFunction, "handlerFunction");
@@ -43,9 +43,22 @@ field.setAccessible(true);
 field.set(routerFunctionMapping, routerFunction);
 ```
 
-1. 应用原本没有 RouterFunction 时，`getRouterFunction()` 返回 null，直接用新路由替换，并用 `changeParser` 补上 `RouterFunctionMapping` 的 `PathPatternParser`。
+1. 应用原本没有 RouterFunction 时，`getRouterFunction()` 返回 null，直接用新路由替换，并把 `RouterFunctionMapping` 的 `PathPatternParser` 同步给新路由。
 2. 已有 RouterFunction 时，`newRouterFunction.andOther(routerFunction)` 把新路由放在前面，同路径优先命中 shell。
 3. 去重只能检查当前 RouterFunction 顶层的 `handlerFunction` 字段。RouterFunction 可能是 `andOther` 组合出来的树，注入器无法遍历所有分支，因此每次注入都应换一个新的 URL Pattern，避免重复路由。
+
+`RouterFunctions.changeParser` 与 `RouterFunctionMapping.getPathPatternParser` 都是 Spring 5.3 才加入的 API。5.0 ~ 5.2 上直接引用会在链接阶段抛 `NoSuchMethodError`，因此注入器把它包在 `changeParser` 里并吞掉 `Throwable`：
+
+```java
+private void changeParser(RouterFunction<?> routerFunction, RouterFunctionMapping routerFunctionMapping) {
+    try {
+        RouterFunctions.changeParser(routerFunction, routerFunctionMapping.getPathPatternParser());
+    } catch (Throwable ignored) {
+    }
+}
+```
+
+低版本没有 `PathPatternParser` 概念，`RequestPredicates.path` 直接使用默认解析器，跳过这一步不影响路由匹配。
 
 ## HandlerFunctionShell
 
