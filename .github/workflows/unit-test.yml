@@ -66,6 +66,8 @@ jobs:
         run: >
           ./gradlew
           :memshell-party-server:memshell-party-server-servlet:test
+          :memshell-party-server:memshell-party-server-spring-webmvc:test
+          :memshell-party-server:memshell-party-server-spring-webflux:test
           :memshell-party-shelltool:memshell-party-shelltool-godzilla:test
           :memshell-party-shelltool:memshell-party-shelltool-command:test
           :memshell-party-shelltool:memshell-party-shelltool-antsword:test
