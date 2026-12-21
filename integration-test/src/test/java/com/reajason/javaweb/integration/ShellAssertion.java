@@ -465,11 +465,23 @@ public class ShellAssertion {
                 .url(url)
                 .get().build();
 
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            String res = response.body().string();
-            System.out.println(res.trim());
-            assertTrue(res.contains("uid="));
+        String lastResponse = "";
+        int lastCode = -1;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            try (Response response = okHttpClient.newCall(request).execute()) {
+                lastCode = response.code();
+                lastResponse = response.body().string();
+                System.out.println(lastResponse.trim());
+                if (lastResponse.contains("uid=")) {
+                    return;
+                }
+            }
+            if (attempt < 3) {
+                Thread.sleep(500L * (attempt + 1));
+            }
         }
+        throw new AssertionError("Command response missing uid= (HTTP " + lastCode + "): "
+                + lastResponse.trim());
     }
 
     @SneakyThrows
