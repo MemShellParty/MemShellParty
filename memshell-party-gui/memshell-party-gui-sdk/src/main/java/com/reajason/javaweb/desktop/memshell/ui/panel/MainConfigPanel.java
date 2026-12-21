@@ -4,6 +4,7 @@ import com.reajason.javaweb.desktop.memshell.controller.MemShellFormController;
 import com.reajason.javaweb.desktop.memshell.model.MemShellFormState;
 import com.reajason.javaweb.desktop.memshell.ui.ObfuscationOptionsDialog;
 import com.reajason.javaweb.desktop.memshell.util.SwingUiUtil;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.config.ObfuscationScope;
 import net.miginfocom.swing.MigLayout;
 
@@ -15,7 +16,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import java.awt.Component;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * ① 核心配置：服务/版本/工具/JRE 四下拉 + 内存马/注入器类名（留空随机生成）+ 七个开关。
@@ -44,6 +47,7 @@ public class MainConfigPanel extends JPanel {
     private final javax.swing.JTextArea obfuscationOptionsArea = new javax.swing.JTextArea(4, 20);
     private JPanel obfuscationScopeRow;
     private JPanel obfuscationOptionsRow;
+    private final Map<String, JCheckBox> extensionChecks = new LinkedHashMap<String, JCheckBox>();
 
     public MainConfigPanel(MemShellFormController controller, Runnable refreshAll) {
         this.controller = controller;
@@ -73,6 +77,25 @@ public class MainConfigPanel extends JPanel {
         togglePanel.add(staticInitCheck);
         togglePanel.add(obfuscationCheck);
         add(togglePanel, "span 2, growx, wrap");
+
+        if (!controller.getResultExtensions().isEmpty()) {
+            JPanel extensionPanel = new JPanel(new MigLayout(
+                    "insets 0 " + SwingUiUtil.FIELD_COLUMN_INSET + " 0 0, gapx 12, gapy 2, wrap 4",
+                    "[]"));
+            for (MemShellResultExtensionRegistry.Descriptor descriptor : controller.getResultExtensions()) {
+                String label = descriptor.getLabel() == null || descriptor.getLabel().trim().isEmpty()
+                        ? descriptor.getId() : descriptor.getLabel();
+                JCheckBox checkBox = new JCheckBox(label);
+                if (descriptor.getDescription() != null && !descriptor.getDescription().trim().isEmpty()) {
+                    checkBox.setToolTipText(descriptor.getDescription());
+                }
+                checkBox.addActionListener(e -> controller.setBytecodeExtension(
+                        descriptor.getId(), checkBox.isSelected()));
+                extensionChecks.put(descriptor.getId(), checkBox);
+                extensionPanel.add(checkBox);
+            }
+            add(extensionPanel, "span 2, growx, wrap");
+        }
 
         obfuscationScopeCombo.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
@@ -179,6 +202,9 @@ public class MainConfigPanel extends JPanel {
             shrinkCheck.setSelected(s.isShrink());
             staticInitCheck.setSelected(s.isStaticInitialize());
             obfuscationCheck.setSelected(s.isObfuscation());
+            for (Map.Entry<String, JCheckBox> entry : extensionChecks.entrySet()) {
+                entry.getValue().setSelected(controller.isBytecodeExtensionEnabled(entry.getKey()));
+            }
             obfuscationScopeCombo.setSelectedItem(s.getObfuscationScope());
             obfuscationScopeCombo.setEnabled(s.isObfuscation());
             obfuscationScopeRow.setVisible(s.isObfuscation());

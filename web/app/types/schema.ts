@@ -39,6 +39,7 @@ export const memShellFormSchema = yup.object({
     .optional(),
   shellClassBase64: yup.string().optional(),
   encryptor: yup.string().optional(),
+  bytecodeExtensions: yup.mixed<Record<string, boolean>>().optional(),
 });
 
 type ValidationResult = ResolverResult<MemShellFormSchema>;
@@ -128,13 +129,16 @@ export const useYupValidationResolver = (validationSchema: yup.AnySchema, t: TFu
         if (errors instanceof yup.ValidationError) {
           return {
             values: {},
-            errors: errors.inner.reduce((allErrors, currentError) => {
-              allErrors[currentError.path as keyof MemShellFormSchema] = {
-                type: currentError.type ?? "validation",
-                message: currentError.message,
-              };
-              return allErrors;
-            }, {} as FieldErrors<MemShellFormSchema>),
+            errors: errors.inner.reduce(
+              (allErrors, currentError) => {
+                (allErrors as Record<string, unknown>)[currentError.path || "server"] = {
+                  type: currentError.type ?? "validation",
+                  message: currentError.message,
+                };
+                return allErrors;
+              },
+              {} as Record<string, unknown>,
+            ) as FieldErrors<MemShellFormSchema>,
           };
         }
 
@@ -207,6 +211,7 @@ export const probeShellFormSchema = yup.object().shape({
   lambdaSuffix: yup.boolean().optional(),
   obfuscation: yup.boolean().optional(),
   obfuscationOptions: yup.string().optional(),
+  bytecodeExtensions: yup.mixed<Record<string, boolean>>().optional(),
 });
 
 type ProbeValidationResult = ResolverResult<ProbeShellFormSchema>;

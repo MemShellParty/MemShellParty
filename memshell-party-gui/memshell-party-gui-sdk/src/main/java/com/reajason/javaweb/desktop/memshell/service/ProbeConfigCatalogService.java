@@ -1,6 +1,7 @@
 package com.reajason.javaweb.desktop.memshell.service;
 
 import com.reajason.javaweb.packer.PackerCategory;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import com.reajason.javaweb.probe.generator.response.ResponseGenerator;
 
 import java.util.ArrayList;
@@ -44,10 +45,13 @@ public class ProbeConfigCatalogService {
 
     private final ConfigCatalogService configCatalogService;
     private final List<PackerCategory> packers;
+    private final List<ProbeShellResultExtensionRegistry.Descriptor> resultExtensions;
 
     public ProbeConfigCatalogService(ConfigCatalogService configCatalogService) {
         this.configCatalogService = configCatalogService;
-        this.packers = filterPackers(configCatalogService.load().getPackers());
+        ConfigCatalogService.ConfigCatalog catalog = configCatalogService.load();
+        this.packers = filterPackers(catalog.getPackers());
+        this.resultExtensions = catalog.getProbeResultExtensions();
     }
 
     public ConfigCatalogService getConfigCatalogService() {
@@ -76,6 +80,10 @@ public class ProbeConfigCatalogService {
 
     public List<PackerCategory> getPackers() {
         return packers;
+    }
+
+    public List<ProbeShellResultExtensionRegistry.Descriptor> getResultExtensions() {
+        return resultExtensions;
     }
 
     public List<String> getTargetJdkOptions() {

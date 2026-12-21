@@ -2,13 +2,22 @@ package com.reajason.javaweb.desktop.memshell.service;
 
 import com.reajason.javaweb.desktop.memshell.model.DesktopMemShellGenerateResult;
 import com.reajason.javaweb.desktop.memshell.model.MemShellFormState;
+import com.reajason.javaweb.memshell.MemShellResult;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.PackerRegistry;
 import com.reajason.javaweb.memshell.config.ObfuscationScope;
+import com.reajason.javaweb.memshell.spi.MemShellResultExtension;
+import com.reajason.javaweb.memshell.spi.MemShellResultExtensionMeta;
 import com.reajason.javaweb.packer.Packer;
 import com.reajason.javaweb.packer.PackerSupport;
 import com.reajason.javaweb.packer.Packers;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -244,5 +253,49 @@ class GenerationServiceTest {
 
     private static Packer packer(String name) {
         return PackerRegistry.getInstance().get(name);
+    }
+
+    @Test
+    void enabledBytecodeExtensionModifiesGeneratedInjector() {
+        MemShellResultExtensionRegistry registry = MemShellResultExtensionRegistry.getInstance();
+        registry.reset();
+        try {
+            registry.register(new InjectorFieldExtension());
+            MemShellFormState s = baseState();
+            s.setBytecodeExtension("gui-injector-field", true);
+
+            DesktopMemShellGenerateResult result = service.generate(s);
+            MemShellResult memShellResult = result.getMemShellResult();
+
+            assertTrue(new String(memShellResult.getInjectorBytes(), StandardCharsets.ISO_8859_1)
+                    .contains("guiInjectorMarker"));
+            assertEquals(memShellResult.getInjectorBytes().length, memShellResult.getInjectorSize());
+            assertEquals(Base64.getEncoder().encodeToString(memShellResult.getInjectorBytes()),
+                    memShellResult.getInjectorBytesBase64Str());
+        } finally {
+            registry.reset();
+        }
+    }
+
+    @MemShellResultExtensionMeta(id = "gui-injector-field", order = 10)
+    static class InjectorFieldExtension implements MemShellResultExtension {
+        @Override
+        public void modify(MemShellResult result) {
+            result.setInjectorBytes(addField(result.getInjectorBytes(), "guiInjectorMarker"));
+        }
+    }
+
+    private static byte[] addField(byte[] original, String fieldName) {
+        ClassReader reader = new ClassReader(original);
+        ClassWriter writer = new ClassWriter(0);
+        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override
+            public void visitEnd() {
+                visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL | Opcodes.ACC_SYNTHETIC,
+                        fieldName, "Ljava/lang/String;", null, "gui").visitEnd();
+                super.visitEnd();
+            }
+        }, 0);
+        return writer.toByteArray();
     }
 }

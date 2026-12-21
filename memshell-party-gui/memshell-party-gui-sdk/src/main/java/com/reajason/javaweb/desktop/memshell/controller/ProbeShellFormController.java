@@ -7,6 +7,7 @@ import com.reajason.javaweb.desktop.memshell.service.ProbeConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.ProbeShellValidator;
 
 import com.reajason.javaweb.packer.PackerCategory;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import java.util.List;
 
 /**
@@ -20,8 +21,17 @@ public class ProbeShellFormController {
     public ProbeShellFormController(ConfigCatalogService configCatalogService, ProbeShellValidator validator) {
         this.catalogService = new ProbeConfigCatalogService(configCatalogService);
         this.validator = validator;
+        initializeResultExtensions();
         ensureProbeContentValid();
         reconcilePackerSelection();
+    }
+
+    private void initializeResultExtensions() {
+        for (ProbeShellResultExtensionRegistry.Descriptor descriptor : catalogService.getResultExtensions()) {
+            if (!state.getBytecodeExtensions().containsKey(descriptor.getId())) {
+                state.setBytecodeExtension(descriptor.getId(), descriptor.isDefaultEnabled());
+            }
+        }
     }
 
     public ProbeConfigCatalogService getCatalogService() {
@@ -55,6 +65,18 @@ public class ProbeShellFormController {
      */
     public List<PackerCategory> getFilteredPackers() {
         return catalogService.getPackers();
+    }
+
+    public List<ProbeShellResultExtensionRegistry.Descriptor> getResultExtensions() {
+        return catalogService.getResultExtensions();
+    }
+
+    public boolean isBytecodeExtensionEnabled(String id) {
+        return state.isBytecodeExtensionEnabled(id);
+    }
+
+    public void setBytecodeExtension(String id, boolean enabled) {
+        state.setBytecodeExtension(id, enabled);
     }
 
     public PackerCategory findCategoryOf(String packerName) {

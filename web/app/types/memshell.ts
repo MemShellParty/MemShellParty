@@ -28,6 +28,16 @@ export interface ShellConfig {
   shrink?: boolean;
   probe?: ProbeConfig;
   lambdaSuffix?: boolean;
+  bytecodeExtensions?: Record<string, boolean>;
+}
+
+/** 结果级字节码扩展目录项，对应后端 @MemShellResultExtensionMeta / @ProbeShellResultExtensionMeta */
+export interface ResultExtensionDescriptor {
+  id: string;
+  label: string;
+  description?: string;
+  order: number;
+  defaultEnabled: boolean;
 }
 
 export type ShellToolConfigObject = Record<string, unknown>;

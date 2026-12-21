@@ -389,3 +389,10 @@ static {
 ```
 
 这样使得部分漏洞 sink 点为 `Class.forName(name, true, classLoader);` 的场景也能正常触发内存马注入了。Agent 类型不添加静态代码块。
+
+
+### 字节码扩展
+
+Web 与桌面端会读取服务端 `MemShellResultExtensionRegistry` 中的 SPI 扩展，在字节码选项区域动态渲染「字节码扩展」checkbox；未安装任何扩展插件时不显示该区域。每个 checkbox 的文案、提示说明、排序和默认勾选状态来自 `@MemShellResultExtensionMeta`。
+
+勾选结果通过 `shellConfig.bytecodeExtensions`（`Map<String, Boolean>`，key 为扩展 `id`）传给 REST 与 MCP。生成器在结果组装完成后按 `order` 顺序执行已启用的扩展，每个扩展直接修改最终 `MemShellResult` 的 shell / 注入器 / 辅助类字节与内部类；每次修改后会自动刷新体积与 Base64 字段，并通过 ASM 校验字节码可解析且类名未变。配置中出现未注册的扩展 `id` 时会直接报错。扩展编写方式与示例见[插件扩展](/docs/plugin#扩展结果字节码)。

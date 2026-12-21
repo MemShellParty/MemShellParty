@@ -105,5 +105,6 @@
   "targetJdkVersion": "JRE Version",
   "decompile": "Decompile",
   "decompiling": "Decompiling...",
-  "decompileFailed": "Failed to decompile source: {{error}}"
+  "decompileFailed": "Failed to decompile source: {{error}}",
+  "bytecodeExtensions": "Bytecode Extensions"
 }

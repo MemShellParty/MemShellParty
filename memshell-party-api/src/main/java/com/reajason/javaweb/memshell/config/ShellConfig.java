@@ -10,6 +10,9 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import net.bytebuddy.jar.asm.Opcodes;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * @author ReaJason
  * @since 2024/12/6
@@ -115,6 +118,14 @@ public class ShellConfig {
     @JsonPropertyDescription("Obfuscation scope when obfuscation is enabled: ALL (default), MEMSHELL_INJECTOR, INJECTOR, or MEMSHELL")
     @Builder.Default
     private ObfuscationScope obfuscationScope = ObfuscationScope.ALL;
+
+    /**
+     * MemShellResult 扩展开关：key 为扩展 id，true 表示启用。
+     */
+    @JsonProperty(required = false)
+    @JsonPropertyDescription("Enabled MemShellResult extensions: extensionId -> checked")
+    @Builder.Default
+    private Map<String, Boolean> bytecodeExtensions = new LinkedHashMap<>();
 
     public boolean isObfuscationEnabled() {
         return obfuscation != null && obfuscation.isEnabled();

@@ -12,6 +12,9 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import net.bytebuddy.jar.asm.Opcodes;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * @author ReaJason
  * @since 2025/6/30
@@ -90,6 +93,14 @@ public class ProbeConfig {
     @JsonPropertyDescription("Class obfuscation; disabled by default. When enabled, applies class obfuscation. Use options to override individual settings.")
     @Builder.Default
     private ObfuscationConfig obfuscation = ObfuscationConfig.defaults();
+
+    /**
+     * ProbeShellResult 扩展开关：key 为扩展 id，true 表示启用。
+     */
+    @JsonProperty(required = false)
+    @JsonPropertyDescription("Enabled ProbeShellResult extensions: extensionId -> checked")
+    @Builder.Default
+    private Map<String, Boolean> bytecodeExtensions = new LinkedHashMap<>();
 
     public boolean isObfuscationEnabled() {
         return obfuscation != null && obfuscation.isEnabled();

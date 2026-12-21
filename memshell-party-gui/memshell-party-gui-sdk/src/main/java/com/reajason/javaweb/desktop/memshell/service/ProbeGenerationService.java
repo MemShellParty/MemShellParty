@@ -19,6 +19,7 @@ import com.reajason.javaweb.probe.config.SleepConfig;
 import com.reajason.javaweb.probe.config.SleepRule;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 /**
@@ -50,6 +51,7 @@ public class ProbeGenerationService {
                 .staticInitialize(s.isStaticInitialize())
                 .lambdaSuffix(s.isLambdaSuffix())
                 .obfuscation(GenerationService.buildObfuscation(s.isObfuscation(), s.getObfuscationOptions()))
+                .bytecodeExtensions(new LinkedHashMap<String, Boolean>(s.getBytecodeExtensions()))
                 .build();
 
         ProbeContentConfig contentConfig = buildContentConfig(s, method);

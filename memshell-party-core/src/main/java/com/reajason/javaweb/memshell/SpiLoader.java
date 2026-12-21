@@ -7,13 +7,13 @@ import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 
 /**
- * 三类 SPI 共用的逐条容错发现。服务描述符无法继续迭代时停止，单个实现失败时继续下一条。
+ * 所有 SPI 共用的逐条容错发现。服务描述符无法继续迭代时停止，单个实现失败时继续下一条。
  */
-final class SpiLoader {
+public final class SpiLoader {
     private SpiLoader() {
     }
 
-    static <T> List<T> load(Class<T> service, List<String> loadErrors) {
+    public static <T> List<T> load(Class<T> service, List<String> loadErrors) {
         List<T> providers = new ArrayList<>();
         Iterator<T> iterator = ServiceLoader.load(service).iterator();
         while (true) {
@@ -36,7 +36,7 @@ final class SpiLoader {
         return providers;
     }
 
-    static String message(Throwable throwable) {
+    public static String message(Throwable throwable) {
         StringBuilder message = new StringBuilder(messageOf(throwable));
         Throwable cause = throwable.getCause();
         int depth = 0;

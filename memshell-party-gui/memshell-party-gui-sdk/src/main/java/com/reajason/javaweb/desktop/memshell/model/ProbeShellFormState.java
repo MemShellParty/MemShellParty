@@ -2,7 +2,9 @@ package com.reajason.javaweb.desktop.memshell.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 探测马生成器表单状态，字段与 web 端 ProbeShellFormSchema 对齐。
@@ -32,6 +34,11 @@ public class ProbeShellFormState {
 
     private String packingMethod = "";
 
+    /**
+     * 结果级字节码扩展开关：extensionId -> checked；默认值由控制器按 SPI 目录补齐。
+     */
+    private final Map<String, Boolean> bytecodeExtensions = new LinkedHashMap<String, Boolean>();
+
     public ProbeShellFormState() {
         resetSleepRules();
     }
@@ -59,7 +66,22 @@ public class ProbeShellFormState {
             c.sleepRules.add(rule.copy());
         }
         c.packingMethod = packingMethod;
+        c.bytecodeExtensions.putAll(bytecodeExtensions);
         return c;
+    }
+
+    public Map<String, Boolean> getBytecodeExtensions() {
+        return bytecodeExtensions;
+    }
+
+    public boolean isBytecodeExtensionEnabled(String id) {
+        return Boolean.TRUE.equals(bytecodeExtensions.get(id));
+    }
+
+    public void setBytecodeExtension(String id, boolean enabled) {
+        if (id != null && !id.trim().isEmpty()) {
+            bytecodeExtensions.put(id.trim(), enabled);
+        }
     }
 
     public String getProbeMethod() {

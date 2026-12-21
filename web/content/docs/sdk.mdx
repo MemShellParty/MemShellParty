@@ -187,6 +187,43 @@ for (ToolConfigFactory.ToolConfigDescriptor descriptor : ToolConfigFactory.descr
 }
 ```
 
+### 结果字节码扩展
+
+`memshell-party-api` 提供两个结果级 SPI：`MemShellResultExtension` 与 `ProbeShellResultExtension`，
+在生成结果组装完成后直接原地修改 `MemShellResult` / `ProbeShellResult`，不区分 server、shellTool 或
+shellType。依赖 `core` 时，`MemShellGenerator` 与 `ProbeShellGenerator` 会自动应用已启用的扩展：
+
+```java
+Map<String, Boolean> extensions = new LinkedHashMap<>();
+extensions.put("my-injector-marker", true);
+
+ShellConfig shellConfig = ShellConfig.builder()
+        .server(Server.Tomcat)
+        .shellTool(ShellTool.Godzilla)
+        .shellType(ShellType.FILTER)
+        .bytecodeExtensions(extensions)
+        .build();
+```
+
+探测马对应 `ProbeConfig.builder().bytecodeExtensions(extensions)`。持久化或展示扩展列表可读取注册表描述：
+
+```java
+List<MemShellResultExtensionRegistry.Descriptor> memShellExtensions =
+        MemShellResultExtensionRegistry.getInstance().listDescriptors();
+List<ProbeShellResultExtensionRegistry.Descriptor> probeExtensions =
+        ProbeShellResultExtensionRegistry.getInstance().listDescriptors();
+```
+
+每个 `Descriptor` 包含 `id`、`label`、`description`、`order`、`defaultEnabled`。启用的扩展按 `order` 然后
+`id` 顺序执行；未知 id 抛 `InvalidInputException`；执行异常会包装扩展 id 为 `GenerationException`；
+每次 `modify` 后自动刷新 `shellSize` / `shellBytesBase64Str` 等派生字段，并用 ASM 校验字节码可解析且类名
+未偏离结果声明。扩展实现需要标注 `@MemShellResultExtensionMeta` / `@ProbeShellResultExtensionMeta`，
+在类路径上通过 `ServiceLoader` 发现，或外置 jar 放入 `plugins/`（详见[插件扩展](/docs/plugin#扩展结果字节码)）。
+嵌入式宿主也可以在测试或运行期通过注册表的 `register(...)` 动态注册。
+
+探测结果类 `ProbeShellResult` 与相关配置类（`ProbeContentConfig`、`DnsLogConfig`、`ResponseConfig`、
+`SleepConfig`、`SleepRule`）现已位于 `memshell-party-api`，因此探测扩展只需依赖 `api` 即可编译。
+
 ### 查询支持矩阵
 
 ```java
@@ -316,5 +353,5 @@ server/shelltool 的传递依赖，避免把一个容器的 API 带进另一个�
 - server 与 shelltool 拆成独立模块；聚合 BOM 为 `memshell-party-server-all` / `memshell-party-shelltool-all`。
 - Packer 与 SPI 契约移入 `api`；内置打包方式改为 `ServiceLoader` 可选插件，缺失的可选依赖自动跳过。
 - Suo5 v1 移除，原 Suo5v2 更名为 `Suo5`。
-- 新增外置插件：实现 `ServerProvider` / `ShellToolProvider` / `Packer` 的 jar 放入 `plugins/`，
-  REST、MCP 与桌面端共用；写法见 [插件扩展](/docs/plugin)。
+- 新增外置插件：实现 `ServerProvider` / `ShellToolProvider` / `Packer` / `MemShellResultExtension` /
+  `ProbeShellResultExtension` 的 jar 放入 `plugins/`，REST、MCP 与桌面端共用；写法见 [插件扩展](/docs/plugin)。

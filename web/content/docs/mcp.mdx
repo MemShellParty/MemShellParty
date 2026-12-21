@@ -13,7 +13,7 @@ boot 服务内置 MCP Server，端点为 `/mcp`，协议为 Streamable HTTP。
 
 | 工具 | 说明 |
 | --- | --- |
-| `memshell_capabilities` | 列出全部 server、shellTool、shellType、packer、探测方式、混淆参数与混淆范围 |
+| `memshell_capabilities` | 列出全部 server、shellTool、shellType、packer、探测方式、混淆参数、混淆范围与结果字节码扩展目录 |
 | `list_remote_options` | 按 `shellTool`、`field` 列出远程字段的 `{label, value}` 选项 |
 | `generate_memshell` | 在服务端直接生成内存马，返回 `memShellResult` 与 `packResult`；请求参数与 `POST /api/memshell/generate` 一致，支持 Godzilla、Behinder、AntSword、Suo5、Command 等 |
 | `generate_probe_shell` | 在服务端直接生成探测马，返回 `probeShellResult` 与 `packResult`；请求参数与 `POST /api/probe/generate` 一致，支持 DNSLog、ResponseBody、ResponseHeader、Sleep |
@@ -102,9 +102,9 @@ MCP 与 REST 分开校验。MCP 使用 `platform.mcp.*`，直接调用 REST API 
 
 ## 调用流程
 
-1. 调用 `memshell_capabilities`，获取合法的 server、shellTool、shellType、packer 等取值。
+1. 调用 `memshell_capabilities`，获取合法的 server、shellTool、shellType、packer 等取值；需要结果字节码扩展时读取 `memShellResultExtensions` / `probeResultExtensions` 获取合法扩展 `id` 与默认值。
 2. 对 `ui.kind` 为 `remote-select` 的字段调用 `list_remote_options(shellTool, field)`，获取 `{label, value}` 选项。远程 URL 由服务端 YAML 固定，不能作为 MCP 输入；列表不返回完整远程对象。
-3. 调用 `generate_memshell`，将选项的 `value` 作为对应 `shellToolConfig` 字段值。对象字段由服务端重新获取并解析为完整 `Map`，`PLATFORM` 下使用当前 MCP 请求已验证的凭据；直接传完整 `Map` 仍然兼容。无远程字段的探测马仍直接调用 `generate_probe_shell`。生成结果直接返回 `packResult` 与结果元数据。
+3. 调用 `generate_memshell`，将选项的 `value` 作为对应 `shellToolConfig` 字段值。对象字段由服务端重新获取并解析为完整 `Map`，`PLATFORM` 下使用当前 MCP 请求已验证的凭据；直接传完整 `Map` 仍然兼容。按需在 `shellConfig.bytecodeExtensions` / `probeConfig.bytecodeExtensions` 中传入 `扩展 id -> boolean`，未知 id 会被拒绝。无远程字段的探测马仍直接调用 `generate_probe_shell`。生成结果直接返回 `packResult` 与结果元数据。
 4. 按需读取结果字段，例如 `memShellResult.shellClassName`、`memShellResult.injectorConfig` 与 `packResult`。
 
 示例指令：

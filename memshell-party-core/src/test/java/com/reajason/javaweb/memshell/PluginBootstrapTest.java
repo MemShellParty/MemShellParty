@@ -1,7 +1,10 @@
 package com.reajason.javaweb.memshell;
 
+import com.reajason.javaweb.memshell.spi.MemShellResultExtension;
 import com.reajason.javaweb.memshell.spi.ServerProvider;
 import com.reajason.javaweb.packer.ClassPackerConfig;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtension;
 import net.bytebuddy.description.type.TypeDescription;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +48,8 @@ class PluginBootstrapTest {
     void resetRegistries() {
         MemShellRegistry.getInstance().reset();
         PackerRegistry.getInstance().reset();
+        MemShellResultExtensionRegistry.getInstance().reset();
+        ProbeShellResultExtensionRegistry.getInstance().reset();
     }
 
     @Test
@@ -109,6 +114,26 @@ class PluginBootstrapTest {
         assertTrue(result.getWarnings().stream().anyMatch(message -> message.contains("Server 重名: SharedServer")));
         assertTrue(result.getWarnings().stream().anyMatch(message -> message.contains("ShellTool 重名: SharedTool")));
         assertTrue(result.getWarnings().stream().anyMatch(message -> message.contains("Packer 重名: SharedPacker")));
+
+        List<MemShellResultExtensionRegistry.Descriptor> memShellExtensions =
+                MemShellResultExtensionRegistry.getInstance().listDescriptors();
+        assertEquals(1, memShellExtensions.size());
+        assertEquals("SharedExtension", memShellExtensions.get(0).getId());
+        assertEquals("Extension-First", memShellExtensions.get(0).getLabel());
+        assertTrue(result.getWarnings().stream()
+                .anyMatch(message -> message.contains("MemShellResultExtension 重名: SharedExtension")));
+        assertTrue(result.getWarnings().stream()
+                .anyMatch(message -> message.contains("broken-memshell-extension-fixture")));
+
+        List<ProbeShellResultExtensionRegistry.Descriptor> probeExtensions =
+                ProbeShellResultExtensionRegistry.getInstance().listDescriptors();
+        assertEquals(1, probeExtensions.size());
+        assertEquals("SharedProbeExtension", probeExtensions.get(0).getId());
+        assertEquals("Probe-First", probeExtensions.get(0).getLabel());
+        assertTrue(result.getWarnings().stream()
+                .anyMatch(message -> message.contains("ProbeShellResultExtension 重名: SharedProbeExtension")));
+        assertTrue(result.getWarnings().stream()
+                .anyMatch(message -> message.contains("broken-probe-extension-fixture")));
     }
 
     @Test
@@ -211,6 +236,74 @@ class PluginBootstrapTest {
         assertEquals(1, report.getPluginJars().size());
         // 校验只读：不能把 provider 注册进进程内注册表
         assertFalse(MemShellRegistry.getInstance().getSupportedServers().contains("ValidationServer"));
+        assertTrue(MemShellResultExtensionRegistry.getInstance().listDescriptors().isEmpty());
+        assertTrue(ProbeShellResultExtensionRegistry.getInstance().listDescriptors().isEmpty());
+    }
+
+    @Test
+    void validationReportsInvalidResultExtensionMeta() throws Exception {
+        Path sourceRoot = tempDir.resolve("ext-src");
+        Path classes = tempDir.resolve("ext-classes");
+        Files.createDirectories(sourceRoot);
+        Files.createDirectories(classes);
+        List<File> sources = new ArrayList<File>();
+        sources.add(writeSource(sourceRoot, "fixture/e", "NoMetaMemShellExtension",
+                "package fixture.e;\n"
+                        + "import com.reajason.javaweb.memshell.*;\n"
+                        + "import com.reajason.javaweb.memshell.spi.*;\n"
+                        + "public class NoMetaMemShellExtension implements MemShellResultExtension {\n"
+                        + "  public void modify(MemShellResult result) { }\n"
+                        + "}\n"));
+        sources.add(writeSource(sourceRoot, "fixture/e", "DupOneExtension",
+                "package fixture.e;\n"
+                        + "import com.reajason.javaweb.memshell.*;\n"
+                        + "import com.reajason.javaweb.memshell.spi.*;\n"
+                        + "@MemShellResultExtensionMeta(id=\"dup\")\n"
+                        + "public class DupOneExtension implements MemShellResultExtension {\n"
+                        + "  public void modify(MemShellResult result) { }\n"
+                        + "}\n"));
+        sources.add(writeSource(sourceRoot, "fixture/e", "DupTwoExtension",
+                "package fixture.e;\n"
+                        + "import com.reajason.javaweb.memshell.*;\n"
+                        + "import com.reajason.javaweb.memshell.spi.*;\n"
+                        + "@MemShellResultExtensionMeta(id=\"dup\")\n"
+                        + "public class DupTwoExtension implements MemShellResultExtension {\n"
+                        + "  public void modify(MemShellResult result) { }\n"
+                        + "}\n"));
+        sources.add(writeSource(sourceRoot, "fixture/e", "BadProbeExtension",
+                "package fixture.e;\n"
+                        + "import com.reajason.javaweb.probe.*;\n"
+                        + "import com.reajason.javaweb.probe.spi.*;\n"
+                        + "public class BadProbeExtension implements ProbeShellResultExtension {\n"
+                        + "  public void modify(ProbeShellResult result) { }\n"
+                        + "}\n"));
+        compile(sources, classes);
+
+        Path jar = tempDir.resolve("bad-extensions.jar");
+        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(jar))) {
+            try (Stream<Path> paths = Files.walk(classes)) {
+                for (Path classFile : (Iterable<Path>) paths.filter(Files::isRegularFile)::iterator) {
+                    String entryName = classes.relativize(classFile).toString().replace(File.separatorChar, '/');
+                    output.putNextEntry(new JarEntry(entryName));
+                    output.write(Files.readAllBytes(classFile));
+                    output.closeEntry();
+                }
+            }
+            addService(output, "com.reajason.javaweb.memshell.spi.MemShellResultExtension",
+                    "fixture.e.NoMetaMemShellExtension\nfixture.e.DupOneExtension\nfixture.e.DupTwoExtension");
+            addService(output, "com.reajason.javaweb.probe.spi.ProbeShellResultExtension",
+                    "fixture.e.BadProbeExtension");
+        }
+
+        PluginValidationReport report = PluginBootstrap.validate(tempDir, getClass().getClassLoader());
+
+        assertFalse(report.isValid());
+        assertTrue(report.getErrors().stream()
+                .anyMatch(message -> message.contains("缺少 @MemShellResultExtensionMeta")), report.getErrors().toString());
+        assertTrue(report.getErrors().stream()
+                .anyMatch(message -> message.contains("MemShellResultExtension id 重复: dup")), report.getErrors().toString());
+        assertTrue(report.getErrors().stream()
+                .anyMatch(message -> message.contains("缺少 @ProbeShellResultExtensionMeta")), report.getErrors().toString());
     }
 
     @Test
@@ -342,6 +435,22 @@ class PluginBootstrapTest {
         sources.add(writeSource(sourceRoot, "fixture/v", "FixtureShell",
                 "package fixture.v;\npublic class FixtureShell { }\n"));
         sources.add(writeSource(sourceRoot, "fixture/v", "FixtureInjector", injectorSource));
+        sources.add(writeSource(sourceRoot, "fixture/v", "ValidationMemShellExtension",
+                "package fixture.v;\n"
+                        + "import com.reajason.javaweb.memshell.*;\n"
+                        + "import com.reajason.javaweb.memshell.spi.*;\n"
+                        + "@MemShellResultExtensionMeta(id=\"validation-memshell-extension\", label=\"Validation\")\n"
+                        + "public class ValidationMemShellExtension implements MemShellResultExtension {\n"
+                        + "  public void modify(MemShellResult result) { }\n"
+                        + "}\n"));
+        sources.add(writeSource(sourceRoot, "fixture/v", "ValidationProbeExtension",
+                "package fixture.v;\n"
+                        + "import com.reajason.javaweb.probe.*;\n"
+                        + "import com.reajason.javaweb.probe.spi.*;\n"
+                        + "@ProbeShellResultExtensionMeta(id=\"validation-probe-extension\", label=\"Validation\")\n"
+                        + "public class ValidationProbeExtension implements ProbeShellResultExtension {\n"
+                        + "  public void modify(ProbeShellResult result) { }\n"
+                        + "}\n"));
         compile(sources, classes);
 
         Path jar = tempDir.resolve(jarName);
@@ -358,6 +467,10 @@ class PluginBootstrapTest {
                     "fixture.v.ValidationServerProvider");
             addService(output, "com.reajason.javaweb.memshell.spi.ShellToolProvider",
                     "fixture.v.ValidationToolProvider");
+            addService(output, "com.reajason.javaweb.memshell.spi.MemShellResultExtension",
+                    "fixture.v.ValidationMemShellExtension");
+            addService(output, "com.reajason.javaweb.probe.spi.ProbeShellResultExtension",
+                    "fixture.v.ValidationProbeExtension");
         }
     }
 
@@ -430,10 +543,16 @@ class PluginBootstrapTest {
         sources.add(writeSource(sourceRoot, packagePath, prefix + "ServerProvider", serverSource(packageName, prefix)));
         sources.add(writeSource(sourceRoot, packagePath, prefix + "ToolProvider", toolSource(packageName, prefix)));
         sources.add(writeSource(sourceRoot, packagePath, prefix + "Packer", packerSource(packageName, prefix, "first".equalsIgnoreCase(prefix) ? "first" : "second")));
+        sources.add(writeSource(sourceRoot, packagePath, prefix + "MemShellExtension",
+                memShellExtensionSource(packageName, prefix, "first".equalsIgnoreCase(prefix) ? "First" : "Second")));
+        sources.add(writeSource(sourceRoot, packagePath, prefix + "ProbeExtension",
+                probeExtensionSource(packageName, prefix, "first".equalsIgnoreCase(prefix) ? "First" : "Second")));
         if (broken) {
             sources.add(writeSource(sourceRoot, packagePath, "BrokenServerProvider", brokenServerSource(packageName)));
             sources.add(writeSource(sourceRoot, packagePath, "BrokenToolProvider", brokenToolSource(packageName)));
             sources.add(writeSource(sourceRoot, packagePath, "BrokenPacker", brokenPackerSource(packageName)));
+            sources.add(writeSource(sourceRoot, packagePath, "BrokenMemShellExtension", brokenMemShellExtensionSource(packageName)));
+            sources.add(writeSource(sourceRoot, packagePath, "BrokenProbeExtension", brokenProbeExtensionSource(packageName)));
         }
         compile(sources, classes);
 
@@ -455,6 +574,14 @@ class PluginBootstrapTest {
             addService(output, "com.reajason.javaweb.memshell.spi.ShellToolProvider", tools);
             String packers = packageName + "." + prefix + "Packer" + (broken ? "\n" + packageName + ".BrokenPacker" : "");
             addService(output, "com.reajason.javaweb.packer.Packer", packers);
+            String memShellExtensions = packageName + "." + prefix + "MemShellExtension"
+                    + (broken ? "\n" + packageName + ".BrokenMemShellExtension" : "");
+            addService(output, "com.reajason.javaweb.memshell.spi.MemShellResultExtension",
+                    memShellExtensions);
+            String probeExtensions = packageName + "." + prefix + "ProbeExtension"
+                    + (broken ? "\n" + packageName + ".BrokenProbeExtension" : "");
+            addService(output, "com.reajason.javaweb.probe.spi.ProbeShellResultExtension",
+                    probeExtensions);
         }
     }
 
@@ -558,6 +685,48 @@ class PluginBootstrapTest {
                 + "public class BrokenPacker implements Packer {\n"
                 + "  public BrokenPacker() { throw new IllegalStateException(\"broken-fixture\"); }\n"
                 + "  public String pack(ClassPackerConfig config) { return \"broken\"; }\n"
+                + "}\n";
+    }
+
+    private static String memShellExtensionSource(String packageName, String prefix, String label) {
+        return "package " + packageName + ";\n"
+                + "import com.reajason.javaweb.memshell.*;\n"
+                + "import com.reajason.javaweb.memshell.spi.*;\n"
+                + "@MemShellResultExtensionMeta(id=\"SharedExtension\", label=\"Extension-" + label + "\", order=10)\n"
+                + "public class " + prefix + "MemShellExtension implements MemShellResultExtension {\n"
+                + "  public void modify(MemShellResult result) { }\n"
+                + "}\n";
+    }
+
+    private static String probeExtensionSource(String packageName, String prefix, String label) {
+        return "package " + packageName + ";\n"
+                + "import com.reajason.javaweb.probe.*;\n"
+                + "import com.reajason.javaweb.probe.spi.*;\n"
+                + "@ProbeShellResultExtensionMeta(id=\"SharedProbeExtension\", label=\"Probe-" + label + "\", order=10)\n"
+                + "public class " + prefix + "ProbeExtension implements ProbeShellResultExtension {\n"
+                + "  public void modify(ProbeShellResult result) { }\n"
+                + "}\n";
+    }
+
+    private static String brokenMemShellExtensionSource(String packageName) {
+        return "package " + packageName + ";\n"
+                + "import com.reajason.javaweb.memshell.*;\n"
+                + "import com.reajason.javaweb.memshell.spi.*;\n"
+                + "@MemShellResultExtensionMeta(id=\"BrokenMemShellExtension\")\n"
+                + "public class BrokenMemShellExtension implements MemShellResultExtension {\n"
+                + "  public BrokenMemShellExtension() { throw new IllegalStateException(\"broken-memshell-extension-fixture\"); }\n"
+                + "  public void modify(MemShellResult result) { }\n"
+                + "}\n";
+    }
+
+    private static String brokenProbeExtensionSource(String packageName) {
+        return "package " + packageName + ";\n"
+                + "import com.reajason.javaweb.probe.*;\n"
+                + "import com.reajason.javaweb.probe.spi.*;\n"
+                + "@ProbeShellResultExtensionMeta(id=\"BrokenProbeExtension\")\n"
+                + "public class BrokenProbeExtension implements ProbeShellResultExtension {\n"
+                + "  public BrokenProbeExtension() { throw new IllegalStateException(\"broken-probe-extension-fixture\"); }\n"
+                + "  public void modify(ProbeShellResult result) { }\n"
                 + "}\n";
     }
 }

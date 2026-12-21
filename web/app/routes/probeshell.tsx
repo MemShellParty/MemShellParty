@@ -1,5 +1,5 @@
 import type { ProbeGenerationRecord } from "@/types/history";
-import type { APIErrorResponse, PackerConfig } from "@/types/memshell";
+import type { APIErrorResponse, PackerConfig, ResultExtensionDescriptor } from "@/types/memshell";
 import type { ProbeShellGenerateResponse, ProbeShellResult } from "@/types/probeshell";
 
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +25,13 @@ import {
 } from "@/types/schema";
 import { fetchJson } from "@/utils/fetch-json";
 import { preserveCurrentQuery } from "@/utils/preserve-query";
-import { normalizeProbeFormValues, transformToProbePostData } from "@/utils/transformer";
+import {
+  normalizeBytecodeExtensions,
+  normalizeProbeFormValues,
+  transformToProbePostData,
+} from "@/utils/transformer";
+
+const EMPTY_RESULT_EXTENSIONS: Array<ResultExtensionDescriptor> = [];
 
 export default function ProbeShellGenerator() {
   const serversQuery = useQuery<string[]>({
@@ -38,8 +44,20 @@ export default function ProbeShellGenerator() {
     queryFn: () => fetchJson<PackerConfig>(`${env.API_URL}/api/config/packers/tree`),
   });
 
+  const resultExtensionsQuery = useQuery<Array<ResultExtensionDescriptor>>({
+    queryKey: ["probeResultExtensions"],
+    queryFn: () =>
+      fetchJson<Array<ResultExtensionDescriptor>>(
+        `${env.API_URL}/api/config/probe-result-extensions`,
+      ),
+  });
+
   const { data: responseServers } = serversQuery;
   const { data: packerConfig } = packerConfigQuery;
+  const resultExtensions = resultExtensionsQuery.isError
+    ? EMPTY_RESULT_EXTENSIONS
+    : resultExtensionsQuery.data;
+  const resultExtensionsSettled = resultExtensions !== undefined || resultExtensionsQuery.isError;
 
   const { t } = useTranslation(["common", "probeshell"]);
 
@@ -81,7 +99,12 @@ export default function ProbeShellGenerator() {
   const applyRecord = useCallback(
     (record: ProbeGenerationRecord) => {
       restoreGuardRef.current = true;
-      form.reset(normalizeProbeFormValues(record.formValues), { keepDefaultValues: true });
+      const restoredValues = normalizeProbeFormValues(record.formValues);
+      restoredValues.bytecodeExtensions = normalizeBytecodeExtensions(
+        restoredValues.bytecodeExtensions,
+        resultExtensions,
+      );
+      form.reset(restoredValues, { keepDefaultValues: true });
       setGenerateResult(record.result);
       setPackResult(record.packResult);
       setPackMethod(record.packMethod);
@@ -89,8 +112,18 @@ export default function ProbeShellGenerator() {
       setRestoredAt(record.createdAt);
       setRestoreNonce((n) => n + 1);
     },
-    [form],
+    [form, resultExtensions],
   );
+
+  // 扩展目录到达后补齐 defaultEnabled，保留用户/历史记录里已有的勾选值
+  useEffect(() => {
+    if (!resultExtensions) return;
+    const current = form.getValues("bytecodeExtensions");
+    const next = normalizeBytecodeExtensions(current, resultExtensions);
+    if (JSON.stringify(current ?? {}) !== JSON.stringify(next)) {
+      form.setValue("bytecodeExtensions", next, { shouldDirty: false });
+    }
+  }, [form, resultExtensions]);
 
   // 与 reset 同一提交里，子面板副作用先跑（被 guard 跳过），随后由父级收尾解除 guard
   useEffect(() => {
@@ -100,7 +133,7 @@ export default function ProbeShellGenerator() {
   // 打开页面时自动恢复最新一条记录，营造「记忆感」；无痕模式（开关关闭）不自动恢复；
   // 等服务配置就绪再恢复，避免竞态
   const didRestoreRef = useRef(false);
-  const configsReady = responseServers !== undefined;
+  const configsReady = responseServers !== undefined && resultExtensionsSettled;
   useEffect(() => {
     if (didRestoreRef.current || !history.loaded || !history.enabled || !configsReady) return;
     didRestoreRef.current = true;
@@ -118,7 +151,7 @@ export default function ProbeShellGenerator() {
     submitLockRef.current = true;
 
     try {
-      const postData = transformToProbePostData(data);
+      const postData = transformToProbePostData(data, resultExtensions);
       const response = await fetch(preserveCurrentQuery(`${env.API_URL}/api/probe/generate`), {
         method: "POST",
         headers: {
@@ -142,7 +175,13 @@ export default function ProbeShellGenerator() {
         kind: "probe",
         createdAt: Date.now(),
         used: false,
-        formValues: data,
+        formValues: {
+          ...data,
+          bytecodeExtensions: normalizeBytecodeExtensions(
+            data.bytecodeExtensions,
+            resultExtensions,
+          ),
+        },
         result: result.probeShellResult,
         packResult: result.packResult,
         packMethod: data.packingMethod,
@@ -176,6 +215,7 @@ export default function ProbeShellGenerator() {
                   isServersRetrying={serversQuery.isFetching}
                   onRetryServers={() => void serversQuery.refetch()}
                   packerConfig={packerConfig}
+                  resultExtensions={resultExtensions}
                   packerConfigError={packerConfig === undefined ? packerConfigQuery.error : null}
                   isPackerRetrying={packerConfigQuery.isFetching}
                   onRetryPacker={() => void packerConfigQuery.refetch()}

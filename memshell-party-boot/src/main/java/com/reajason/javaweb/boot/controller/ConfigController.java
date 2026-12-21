@@ -5,11 +5,13 @@ import com.reajason.javaweb.boot.service.RemoteOptionsChannel;
 import com.reajason.javaweb.boot.service.RemoteOptionsService;
 import com.reajason.javaweb.boot.vo.ServerVO;
 import com.reajason.javaweb.memshell.MemShellGenerator;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.PackerRegistry;
 import com.reajason.javaweb.memshell.ToolConfigFactory;
 import com.reajason.javaweb.memshell.obfuscation.OptionRegistry;
 import com.reajason.javaweb.memshell.server.AbstractServer;
 import com.reajason.javaweb.packer.PackerCategory;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import com.reajason.javaweb.probe.generator.response.ResponseGenerator;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -100,5 +102,21 @@ public class ConfigController {
     @GetMapping("/obfuscation/options")
     public List<Map<String, Object>> getObfuscationOptions() {
         return OptionRegistry.describeAll();
+    }
+
+    /**
+     * MemShellResult 字节码扩展开关目录，供前端动态渲染 checkbox。
+     */
+    @GetMapping("/memshell-result-extensions")
+    public List<MemShellResultExtensionRegistry.Descriptor> getMemShellResultExtensions() {
+        return MemShellResultExtensionRegistry.getInstance().listDescriptors();
+    }
+
+    /**
+     * ProbeShellResult 字节码扩展开关目录，供前端动态渲染 checkbox。
+     */
+    @GetMapping("/probe-result-extensions")
+    public List<ProbeShellResultExtensionRegistry.Descriptor> getProbeResultExtensions() {
+        return ProbeShellResultExtensionRegistry.getInstance().listDescriptors();
     }
 }

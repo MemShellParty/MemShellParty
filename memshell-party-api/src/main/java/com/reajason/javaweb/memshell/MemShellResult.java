@@ -42,6 +42,34 @@ public class MemShellResult {
     private InjectorConfig injectorConfig;
     private ObfuscationInfo obfuscationInfo;
 
+    /**
+     * Recompute size and Base64 fields from the current byte arrays.
+     * Extensions modify byte arrays in place, so the registry calls this after each extension.
+     */
+    public void refreshDerivedFields() {
+        if (shellBytes != null) {
+            shellSize = shellBytes.length;
+            shellBytesBase64Str = Base64.getEncoder().encodeToString(shellBytes);
+        } else {
+            shellSize = 0;
+            shellBytesBase64Str = null;
+        }
+        if (helperBytes != null) {
+            helperSize = helperBytes.length;
+            helperBytesBase64Str = Base64.getEncoder().encodeToString(helperBytes);
+        } else {
+            helperSize = 0;
+            helperBytesBase64Str = null;
+        }
+        if (injectorBytes != null) {
+            injectorSize = injectorBytes.length;
+            injectorBytesBase64Str = Base64.getEncoder().encodeToString(injectorBytes);
+        } else {
+            injectorSize = 0;
+            injectorBytesBase64Str = null;
+        }
+    }
+
     public static class Builder {
         public MemShellResult build() {
             if (shellBytes != null) {
