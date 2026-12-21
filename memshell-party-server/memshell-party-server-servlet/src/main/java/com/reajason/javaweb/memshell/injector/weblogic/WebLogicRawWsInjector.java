@@ -99,25 +99,36 @@ public class WebLogicRawWsInjector {
     public static Set<Object> getContext() throws Exception {
         Set<Object> webappContexts = new HashSet<Object>();
 
-        MBeanServer platformMBeanServer = ManagementFactory.getPlatformMBeanServer();
-        Map<String, Object> objectsByObjectName = (Map<String, Object>) getFieldValue(platformMBeanServer, "objectsByObjectName");
-        if (objectsByObjectName != null) {
-            for (Map.Entry<String, Object> entry : objectsByObjectName.entrySet()) {
-                try {
-                    if (entry.getKey().contains("Type=WebAppComponentRuntime")) {
-                        Object value = entry.getValue();
-                        Object managedResource = getFieldValue(value, "managedResource");
-                        if (managedResource != null && managedResource.getClass().getSimpleName().equals("WebAppRuntimeMBeanImpl")) {
-                            Object context = getFieldValue(managedResource, "context");
-                            if (context != null) {
-                                webappContexts.add(context);
+        try {
+            MBeanServer platformMBeanServer = ManagementFactory.getPlatformMBeanServer();
+            Map<String, Object> objectsByObjectName = (Map<String, Object>) getFieldValue(platformMBeanServer, "objectsByObjectName");
+            if (objectsByObjectName != null) {
+                // WLSMBeanServer 内部是 Collections.synchronizedMap(HashMap)，遍历 entrySet 必须持有同一把锁
+                synchronized (objectsByObjectName) {
+                    for (Map.Entry<String, Object> entry : objectsByObjectName.entrySet()) {
+                        try {
+                            String key = entry.getKey();
+                            if (key != null && key.contains("Type=WebAppComponentRuntime")) {
+                                Object value = entry.getValue();
+                                if (value == null) {
+                                    continue;
+                                }
+                                Object managedResource = getFieldValue(value, "managedResource");
+                                if (managedResource != null && managedResource.getClass().getSimpleName().equals("WebAppRuntimeMBeanImpl")) {
+                                    Object context = getFieldValue(managedResource, "context");
+                                    if (context != null) {
+                                        webappContexts.add(context);
+                                    }
+                                }
                             }
+                        } catch (Throwable ignored) {
+                            // 单个条目的反射失败不能丢弃已收集的 context，跳过继续
                         }
                     }
-                } catch (Throwable ignored) {
-                    // 单个条目的反射失败不能丢弃已收集的 context，跳过继续
                 }
             }
+        } catch (Throwable ignored) {
+            // MBeanServer 内部结构访问失败不影响 workEntry 兜底
         }
 
         // 注入请求本身所在的应用上下文（WebLogic 10.3.6 的 workEntry 即 request）

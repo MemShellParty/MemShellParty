@@ -44,6 +44,7 @@ public class WebLogicWebSocketInjector {
         } catch (Throwable throwable) {
             msg += "context error: " + getErrorMessage(throwable);
         }
+        boolean injected = false;
         if (contexts == null || contexts.isEmpty()) {
             msg += "context not found";
         } else {
@@ -57,12 +58,14 @@ public class WebLogicWebSocketInjector {
                     Object shell = getShell(context);
                     inject(context, container, shell);
                     msg += "[" + getUrlPattern() + "] ready\n";
+                    injected = true;
                 } catch (Throwable e) {
                     msg += "failed " + getErrorMessage(e) + "\n";
                 }
             }
         }
-        ok = true;
+        // 没有任何一个 context 就绪时不锁存，留待下次实例化重试
+        ok = injected;
         System.out.println(msg);
     }
 
@@ -89,17 +92,36 @@ public class WebLogicWebSocketInjector {
     @SuppressWarnings("unchecked")
     public static Set<Object> getContext() throws Exception {
         Set<Object> webappContexts = new HashSet<Object>();
-        MBeanServer platformMBeanServer = ManagementFactory.getPlatformMBeanServer();
-        Map<String, Object> objectsByObjectName = (Map<String, Object>) getFieldValue(platformMBeanServer, "objectsByObjectName");
-        for (Map.Entry<String, Object> entry : objectsByObjectName.entrySet()) {
-            String key = entry.getKey();
-            if (key.contains("Type=WebAppComponentRuntime")) {
-                Object value = entry.getValue();
-                Object managedResource = getFieldValue(value, "managedResource");
-                if (managedResource != null && managedResource.getClass().getSimpleName().equals("WebAppRuntimeMBeanImpl")) {
-                    webappContexts.add(getFieldValue(managedResource, "context"));
+        try {
+            MBeanServer platformMBeanServer = ManagementFactory.getPlatformMBeanServer();
+            Map<String, Object> objectsByObjectName = (Map<String, Object>) getFieldValue(platformMBeanServer, "objectsByObjectName");
+            if (objectsByObjectName != null) {
+                // WLSMBeanServer 内部是 Collections.synchronizedMap(HashMap)，遍历 entrySet 必须持有同一把锁
+                synchronized (objectsByObjectName) {
+                    for (Map.Entry<String, Object> entry : objectsByObjectName.entrySet()) {
+                        try {
+                            String key = entry.getKey();
+                            if (key != null && key.contains("Type=WebAppComponentRuntime")) {
+                                Object value = entry.getValue();
+                                if (value == null) {
+                                    continue;
+                                }
+                                Object managedResource = getFieldValue(value, "managedResource");
+                                if (managedResource != null && managedResource.getClass().getSimpleName().equals("WebAppRuntimeMBeanImpl")) {
+                                    Object context = getFieldValue(managedResource, "context");
+                                    if (context != null) {
+                                        webappContexts.add(context);
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            // 单个条目的反射失败不能丢弃已收集的 context，跳过继续
+                        }
+                    }
                 }
             }
+        } catch (Throwable ignored) {
+            // MBeanServer 内部结构访问失败不影响 workEntry 兜底
         }
         try {
             Object workEntry = getFieldValue(Thread.currentThread(), "workEntry");
@@ -112,7 +134,10 @@ public class WebLogicWebSocketInjector {
                 request = workEntry;
             }
             if (request != null) {
-                webappContexts.add(getFieldValue(request, "context"));
+                Object context = getFieldValue(request, "context");
+                if (context != null) {
+                    webappContexts.add(context);
+                }
             }
         } catch (Throwable ignored) {
         }
