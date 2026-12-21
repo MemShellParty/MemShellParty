@@ -21,6 +21,7 @@ import {
   type MemShellGenerateResponse,
   type MemShellResult,
   type PackerConfig,
+  type ResultExtensionDescriptor,
   type ServerMetadata,
   type ShellToolConfigEntry,
 } from "@/types/memshell";
@@ -33,6 +34,7 @@ import { fetchJson } from "@/utils/fetch-json";
 import { preserveCurrentQuery } from "@/utils/preserve-query";
 import {
   missingRequiredRemoteFields,
+  normalizeBytecodeExtensions,
   restoreMemShellFormValues,
   sanitizeMemShellHistoryValues,
   transformToPostData,
@@ -41,6 +43,8 @@ import {
 import { baseOptions } from "../lib/layout.shared";
 
 const homeLayoutOptions = baseOptions();
+
+const EMPTY_RESULT_EXTENSIONS: Array<ResultExtensionDescriptor> = [];
 
 const defaultValues: MemShellFormSchema = {
   server: "Tomcat",
@@ -85,6 +89,11 @@ const fetchShellToolConfigs = () =>
 const fetchServerMetadata = () =>
   fetchJson<Array<ServerMetadata>>(`${env.API_URL}/api/config/servers`);
 
+const fetchResultExtensions = () =>
+  fetchJson<Array<ResultExtensionDescriptor>>(
+    `${env.API_URL}/api/config/memshell-result-extensions`,
+  );
+
 export default function MemShellPage() {
   const mainConfigQuery = useQuery<MainConfig>({
     queryKey: ["mainConfig"],
@@ -106,10 +115,19 @@ export default function MemShellPage() {
     queryFn: fetchServerMetadata,
   });
 
+  const resultExtensionsQuery = useQuery<Array<ResultExtensionDescriptor>>({
+    queryKey: ["memShellResultExtensions"],
+    queryFn: fetchResultExtensions,
+  });
+
   const { data: mainConfig } = mainConfigQuery;
   const { data: packerConfig } = packerConfigQuery;
   const { data: shellToolConfigs } = shellToolConfigsQuery;
   const { data: serverMetadata } = serverMetadataQuery;
+  const resultExtensions = resultExtensionsQuery.isError
+    ? EMPTY_RESULT_EXTENSIONS
+    : resultExtensionsQuery.data;
+  const resultExtensionsSettled = resultExtensions !== undefined || resultExtensionsQuery.isError;
 
   // 核心配置由两个接口共同决定，任一失败都算配置不可用；不能继续把它们当成「加载中」。
   // 已经有数据时忽略后台刷新失败，避免一次 refetch 抖动把可用表单换成错误页。
@@ -149,7 +167,12 @@ export default function MemShellPage() {
   const applyRecord = useCallback(
     (record: MemShellGenerationRecord) => {
       restoreGuardRef.current = true;
-      form.reset(restoreMemShellFormValues(record.formValues), { keepDefaultValues: true });
+      const restoredValues = restoreMemShellFormValues(record.formValues);
+      restoredValues.bytecodeExtensions = normalizeBytecodeExtensions(
+        restoredValues.bytecodeExtensions,
+        resultExtensions,
+      );
+      form.reset(restoredValues, { keepDefaultValues: true });
       setGenerateResult(record.result);
       setPackResult(record.packResult);
       setPackMethod(record.packMethod);
@@ -157,8 +180,18 @@ export default function MemShellPage() {
       setRestoredAt(record.createdAt);
       setRestoreNonce((n) => n + 1);
     },
-    [form],
+    [form, resultExtensions],
   );
+
+  // 扩展目录到达后补齐 defaultEnabled，保留用户/历史记录里已有的勾选值
+  useEffect(() => {
+    if (!resultExtensions) return;
+    const current = form.getValues("bytecodeExtensions");
+    const next = normalizeBytecodeExtensions(current, resultExtensions);
+    if (JSON.stringify(current ?? {}) !== JSON.stringify(next)) {
+      form.setValue("bytecodeExtensions", next, { shouldDirty: false });
+    }
+  }, [form, resultExtensions]);
 
   // 与 reset 同一提交里，子面板副作用先跑（被 guard 跳过），随后由父级收尾解除 guard
   useEffect(() => {
@@ -168,7 +201,8 @@ export default function MemShellPage() {
   // 打开页面时自动恢复最新一条记录，营造「记忆感」；无痕模式（开关关闭）不自动恢复；
   // 等服务配置就绪再恢复，避免竞态
   const didRestoreRef = useRef(false);
-  const configsReady = mainConfig !== undefined && shellToolConfigs !== undefined;
+  const configsReady =
+    mainConfig !== undefined && shellToolConfigs !== undefined && resultExtensionsSettled;
   useEffect(() => {
     if (didRestoreRef.current || !history.loaded || !history.enabled || !configsReady) return;
     didRestoreRef.current = true;
@@ -197,7 +231,7 @@ export default function MemShellPage() {
           );
           return;
         }
-        const postData = transformToPostData(data, shellToolConfigs);
+        const postData = transformToPostData(data, shellToolConfigs, resultExtensions);
         const response = await fetch(preserveCurrentQuery(`${env.API_URL}/api/memshell/generate`), {
           method: "POST",
           headers: jsonHeaders,
@@ -219,7 +253,13 @@ export default function MemShellPage() {
           kind: "memshell",
           createdAt: Date.now(),
           used: false,
-          formValues: sanitizeMemShellHistoryValues(data, shellToolConfigs),
+          formValues: {
+            ...sanitizeMemShellHistoryValues(data, shellToolConfigs),
+            bytecodeExtensions: normalizeBytecodeExtensions(
+              data.bytecodeExtensions,
+              resultExtensions,
+            ),
+          },
           result: result.memShellResult,
           packResult: result.packResult,
           packMethod: data.packingMethod,
@@ -232,7 +272,7 @@ export default function MemShellPage() {
         toast.error(t("toast.generateError", { error: (error as Error).message }));
       }
     },
-    [shellToolConfigs, history.add, t],
+    [shellToolConfigs, history.add, resultExtensions, t],
   );
 
   const onSubmit = useCallback(
@@ -266,6 +306,7 @@ export default function MemShellPage() {
                   shellToolConfigs={shellToolConfigs}
                   serverMetadata={serverMetadata}
                   packerConfig={packerConfig}
+                  resultExtensions={resultExtensions}
                   form={form}
                   configError={configError}
                   isConfigRetrying={isConfigRetrying}

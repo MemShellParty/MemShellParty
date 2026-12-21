@@ -4,9 +4,14 @@ import com.reajason.javaweb.desktop.memshell.controller.ProbeShellFormController
 import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.ProbeShellValidator;
+import com.reajason.javaweb.probe.ProbeShellResult;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtension;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtensionMeta;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -77,6 +82,54 @@ class ProbeMainConfigPanelTest {
             assertEquals("error", seconds.getClientProperty("JComponent.outline"));
             assertSame(button(panel, "+ 添加服务", 0), panel.validationFocusTarget("sleepRules"));
         });
+    }
+
+    @Test
+    void dynamicExtensionCheckboxReflectsAndUpdatesController() throws Exception {
+        ProbeShellResultExtensionRegistry registry = ProbeShellResultExtensionRegistry.getInstance();
+        registry.reset();
+        try {
+            registry.register(new PanelExtension());
+            SwingUtilities.invokeAndWait(() -> {
+                ProbeShellFormController controller = controller();
+                ProbeMainConfigPanel panel = new ProbeMainConfigPanel(controller, () -> { });
+                panel.refreshFromController();
+
+                JCheckBox box = checkBox(panel, "Panel Probe Extension");
+                assertNotNull(box);
+                assertFalse(box.isSelected());
+                box.doClick();
+                assertTrue(controller.isBytecodeExtensionEnabled("panel-probe-extension"));
+
+                controller.setBytecodeExtension("panel-probe-extension", false);
+                panel.refreshFromController();
+                assertFalse(box.isSelected());
+            });
+        } finally {
+            registry.reset();
+        }
+    }
+
+    private static JCheckBox checkBox(Container root, String text) {
+        for (Component component : root.getComponents()) {
+            if (component instanceof JCheckBox && text.equals(((JCheckBox) component).getText())) {
+                return (JCheckBox) component;
+            }
+            if (component instanceof Container) {
+                JCheckBox found = checkBox((Container) component, text);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    @ProbeShellResultExtensionMeta(id = "panel-probe-extension", label = "Panel Probe Extension")
+    static class PanelExtension implements ProbeShellResultExtension {
+        @Override
+        public void modify(ProbeShellResult result) {
+        }
     }
 
     private static ProbeShellFormController controller() {

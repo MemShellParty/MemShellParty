@@ -27,6 +27,20 @@ public class ProbeShellResult {
     private ProbeContentConfig probeContentConfig;
     private ObfuscationInfo obfuscationInfo;
 
+    /**
+     * Recompute size and Base64 fields from the current byte array.
+     * Extensions modify byte arrays in place, so the registry calls this after each extension.
+     */
+    public void refreshDerivedFields() {
+        if (shellBytes != null) {
+            shellSize = shellBytes.length;
+            shellBytesBase64Str = Base64.getEncoder().encodeToString(shellBytes);
+        } else {
+            shellSize = 0;
+            shellBytesBase64Str = null;
+        }
+    }
+
     public static class Builder {
         public ProbeShellResult build() {
             if (shellBytes != null) {

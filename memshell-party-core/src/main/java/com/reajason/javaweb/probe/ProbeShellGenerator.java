@@ -43,12 +43,14 @@ public class ProbeShellGenerator {
             obfuscationInfo.setObfuscatedShellSize(bytes.length);
         }
 
-        return ProbeShellResult.builder()
+        ProbeShellResult result = ProbeShellResult.builder()
                 .shellClassName(probeConfig.getShellClassName())
                 .shellBytes(bytes)
                 .probeConfig(probeConfig)
                 .probeContentConfig(contentConfig)
                 .obfuscationInfo(obfuscationInfo)
                 .build();
+        ProbeShellResultExtensionRegistry.getInstance().apply(result);
+        return result;
     }
 }

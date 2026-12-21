@@ -1,10 +1,12 @@
 package com.reajason.javaweb.desktop.memshell.service;
 
 import com.reajason.javaweb.memshell.MemShellGenerator;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.PackerRegistry;
 import com.reajason.javaweb.memshell.ToolConfigFactory;
 import com.reajason.javaweb.memshell.server.AbstractServer;
 import com.reajason.javaweb.packer.PackerCategory;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import net.bytebuddy.jar.asm.Opcodes;
 
 import java.util.ArrayList;
@@ -26,6 +28,8 @@ public class ConfigCatalogService {
         private final Map<String, List<String>> customShellTypes;
         private final List<PackerCategory> packers;
         private final List<ToolConfigFactory.ToolConfigDescriptor> shellToolConfigs;
+        private final List<MemShellResultExtensionRegistry.Descriptor> resultExtensions;
+        private final List<ProbeShellResultExtensionRegistry.Descriptor> probeResultExtensions;
 
         public ConfigCatalog(MemShellGenerator.ShellTypeCatalog shellTypeCatalog,
                              Map<String, List<String>> customShellTypes,
@@ -35,6 +39,8 @@ public class ConfigCatalogService {
             this.customShellTypes = customShellTypes;
             this.packers = packers;
             this.shellToolConfigs = shellToolConfigs;
+            this.resultExtensions = MemShellResultExtensionRegistry.getInstance().listDescriptors();
+            this.probeResultExtensions = ProbeShellResultExtensionRegistry.getInstance().listDescriptors();
         }
 
         /**
@@ -58,6 +64,14 @@ public class ConfigCatalogService {
          */
         public List<ToolConfigFactory.ToolConfigDescriptor> getShellToolConfigs() {
             return shellToolConfigs;
+        }
+
+        public List<MemShellResultExtensionRegistry.Descriptor> getResultExtensions() {
+            return resultExtensions;
+        }
+
+        public List<ProbeShellResultExtensionRegistry.Descriptor> getProbeResultExtensions() {
+            return probeResultExtensions;
         }
 
         /**

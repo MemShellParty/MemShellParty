@@ -1,7 +1,9 @@
 package com.reajason.javaweb.boot.controller;
 
 import com.reajason.javaweb.memshell.MemShellRegistry;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.packer.Packers;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import com.reajason.javaweb.probe.generator.response.ResponseGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,6 +92,29 @@ public class ConfigControllerIntegrationTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(ResponseGenerator.getSupportedServers(), response.getBody());
+    }
+
+    @Test
+    public void testResultExtensionCatalogEndpoints() {
+        ResponseEntity<List<Map<String, Object>>> memShellResponse = restClient.get()
+                .uri("/api/config/memshell-result-extensions")
+                .retrieve()
+                .toEntity(NODE_LIST_TYPE);
+        assertEquals(HttpStatus.OK, memShellResponse.getStatusCode());
+        assertNotNull(memShellResponse.getBody());
+        assertEquals(MemShellResultExtensionRegistry.getInstance().listDescriptors().stream()
+                        .map(MemShellResultExtensionRegistry.Descriptor::getId).toList(),
+                memShellResponse.getBody().stream().map(node -> node.get("id")).toList());
+
+        ResponseEntity<List<Map<String, Object>>> probeResponse = restClient.get()
+                .uri("/api/config/probe-result-extensions")
+                .retrieve()
+                .toEntity(NODE_LIST_TYPE);
+        assertEquals(HttpStatus.OK, probeResponse.getStatusCode());
+        assertNotNull(probeResponse.getBody());
+        assertEquals(ProbeShellResultExtensionRegistry.getInstance().listDescriptors().stream()
+                        .map(ProbeShellResultExtensionRegistry.Descriptor::getId).toList(),
+                probeResponse.getBody().stream().map(node -> node.get("id")).toList());
     }
 
     /**

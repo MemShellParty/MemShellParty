@@ -76,6 +76,7 @@ public class GenerationService {
                 .lambdaSuffix(s.isLambdaSuffix())
                 .obfuscation(buildObfuscation(s))
                 .obfuscationScope(s.getObfuscationScope())
+                .bytecodeExtensions(new LinkedHashMap<String, Boolean>(s.getBytecodeExtensions()))
                 .build();
 
         InjectorConfig injectorConfig = InjectorConfig.builder()

@@ -5,10 +5,21 @@ import com.reajason.javaweb.desktop.memshell.model.ProbeShellFormState;
 import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.packer.PackerSupport;
 import com.reajason.javaweb.packer.Packers;
+import com.reajason.javaweb.probe.ProbeShellResult;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import com.reajason.javaweb.probe.config.DnsLogConfig;
 import com.reajason.javaweb.probe.config.ResponseConfig;
 import com.reajason.javaweb.probe.config.SleepConfig;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtension;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtensionMeta;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -190,6 +201,46 @@ class ProbeGenerationServiceTest {
             fail("should throw for unknown packer");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("NoSuchPacker"));
+        }
+    }
+
+    @Test
+    void enabledProbeExtensionModifiesGeneratedShell() {
+        ProbeShellResultExtensionRegistry registry = ProbeShellResultExtensionRegistry.getInstance();
+        registry.reset();
+        try {
+            registry.register(new ProbeFieldExtension());
+            ProbeShellFormState s = baseState();
+            s.setBytecodeExtension("gui-probe-field", true);
+
+            DesktopProbeShellGenerateResult result = service.generate(s);
+            ProbeShellResult probeResult = result.getProbeShellResult();
+
+            assertTrue(new String(probeResult.getShellBytes(), StandardCharsets.ISO_8859_1)
+                    .contains("guiProbeMarker"));
+            assertEquals(probeResult.getShellBytes().length, probeResult.getShellSize());
+            assertEquals(Base64.getEncoder().encodeToString(probeResult.getShellBytes()),
+                    probeResult.getShellBytesBase64Str());
+        } finally {
+            registry.reset();
+        }
+    }
+
+    @ProbeShellResultExtensionMeta(id = "gui-probe-field", order = 10)
+    static class ProbeFieldExtension implements ProbeShellResultExtension {
+        @Override
+        public void modify(ProbeShellResult result) {
+            ClassReader reader = new ClassReader(result.getShellBytes());
+            ClassWriter writer = new ClassWriter(0);
+            reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+                @Override
+                public void visitEnd() {
+                    visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL | Opcodes.ACC_SYNTHETIC,
+                            "guiProbeMarker", "Ljava/lang/String;", null, "gui").visitEnd();
+                    super.visitEnd();
+                }
+            }, 0);
+            result.setShellBytes(writer.toByteArray());
         }
     }
 }

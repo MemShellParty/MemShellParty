@@ -1,6 +1,7 @@
 import type {
   InjectorConfig,
   ObfuscationConfig,
+  ResultExtensionDescriptor,
   ShellConfig,
   ShellToolConfig,
   ShellToolConfigEntry,
@@ -35,6 +36,26 @@ export function buildObfuscation(enabled?: boolean, optionsText?: string): Obfus
     options[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
   }
   return { enabled: true, options };
+}
+
+/**
+ * 按扩展目录归一化勾选状态：补齐默认值并丢弃当前目录中不存在的扩展 id，
+ * 避免插件卸载后历史记录里的旧 id 触发后端 unknown extension 校验失败。
+ */
+export function normalizeBytecodeExtensions(
+  current: Record<string, boolean> | undefined,
+  descriptors?: Array<ResultExtensionDescriptor>,
+): Record<string, boolean> {
+  if (!descriptors) {
+    return current ? { ...current } : {};
+  }
+  const normalized: Record<string, boolean> = {};
+  for (const descriptor of descriptors) {
+    const selected = current?.[descriptor.id];
+    normalized[descriptor.id] =
+      typeof selected === "boolean" ? selected : descriptor.defaultEnabled;
+  }
+  return normalized;
 }
 
 export function restoreMemShellFormValues(formValue: MemShellFormSchema): MemShellFormSchema {
@@ -93,6 +114,7 @@ export function sanitizeMemShellHistoryValues(
 export function transformToPostData(
   formValue: MemShellFormSchema,
   shellToolConfigs?: Array<ShellToolConfigEntry>,
+  resultExtensions?: Array<ResultExtensionDescriptor>,
 ) {
   const shellConfig: ShellConfig = {
     server: formValue.server,
@@ -114,6 +136,7 @@ export function transformToPostData(
       : undefined,
     obfuscation: buildObfuscation(formValue.obfuscation, formValue.obfuscationOptions),
     obfuscationScope: formValue.obfuscationScope ?? "ALL",
+    bytecodeExtensions: normalizeBytecodeExtensions(formValue.bytecodeExtensions, resultExtensions),
   };
   // Only the current shell tool's own params (per the config catalog) plus shellClassName may be
   // sent: values left over from another tool are rejected by the backend.
@@ -178,7 +201,10 @@ export function normalizeProbeFormValues(formValue: ProbeShellFormSchema): Probe
   };
 }
 
-export function transformToProbePostData(formValue: ProbeShellFormSchema) {
+export function transformToProbePostData(
+  formValue: ProbeShellFormSchema,
+  resultExtensions?: Array<ResultExtensionDescriptor>,
+) {
   const probeConfig: ProbeConfig = {
     probeMethod: formValue.probeMethod,
     probeContent: formValue.probeContent,
@@ -189,6 +215,7 @@ export function transformToProbePostData(formValue: ProbeShellFormSchema) {
     staticInitialize: formValue.staticInitialize,
     lambdaSuffix: formValue.lambdaSuffix,
     obfuscation: buildObfuscation(formValue.obfuscation, formValue.obfuscationOptions),
+    bytecodeExtensions: normalizeBytecodeExtensions(formValue.bytecodeExtensions, resultExtensions),
   };
   const probeContentConfig: ProbeContentConfig = {
     host: formValue.host,

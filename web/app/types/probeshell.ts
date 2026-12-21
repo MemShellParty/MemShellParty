@@ -24,6 +24,7 @@ export interface ProbeConfig {
   staticInitialize?: boolean;
   lambdaSuffix?: boolean;
   obfuscation?: ObfuscationConfig;
+  bytecodeExtensions?: Record<string, boolean>;
 }
 
 export interface SleepRule {

@@ -239,7 +239,7 @@ public class MemShellGenerator {
         }
 
         helperClassBytes = injectorConfig.getHelperClassBytes();
-        return MemShellResult.builder()
+        MemShellResult result = MemShellResult.builder()
                 .shellConfig(shellConfig)
                 .shellToolConfig(shellToolConfig)
                 .injectorConfig(injectorConfig)
@@ -252,6 +252,8 @@ public class MemShellGenerator {
                 .injectorInnerClassBytes(innerClassBytes)
                 .obfuscationInfo(obfuscationInfo)
                 .build();
+        MemShellResultExtensionRegistry.getInstance().apply(result);
+        return result;
     }
 
     private static boolean isInvalidSpecificUrlPattern(String urlPattern) {

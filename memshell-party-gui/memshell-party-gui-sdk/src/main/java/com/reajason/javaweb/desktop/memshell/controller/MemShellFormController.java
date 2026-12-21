@@ -3,6 +3,7 @@ package com.reajason.javaweb.desktop.memshell.controller;
 import com.reajason.javaweb.desktop.memshell.model.MemShellFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.MemShellValidator;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.ShellTool;
 import com.reajason.javaweb.memshell.ToolConfigFactory;
 import com.reajason.javaweb.memshell.ToolParamVisibility;
@@ -27,8 +28,17 @@ public class MemShellFormController {
         this.configCatalogService = configCatalogService;
         this.validator = validator;
         this.catalog = configCatalogService.load();
+        initializeResultExtensions();
         reconcileAfterServerChange(true);
         reconcilePackerSelection();
+    }
+
+    private void initializeResultExtensions() {
+        for (MemShellResultExtensionRegistry.Descriptor descriptor : catalog.getResultExtensions()) {
+            if (!state.getBytecodeExtensions().containsKey(descriptor.getId())) {
+                state.setBytecodeExtension(descriptor.getId(), descriptor.isDefaultEnabled());
+            }
+        }
     }
 
     public ConfigCatalogService getConfigCatalogService() {
@@ -41,6 +51,18 @@ public class MemShellFormController {
 
     public ConfigCatalogService.ConfigCatalog getCatalog() {
         return catalog;
+    }
+
+    public List<MemShellResultExtensionRegistry.Descriptor> getResultExtensions() {
+        return catalog.getResultExtensions();
+    }
+
+    public boolean isBytecodeExtensionEnabled(String id) {
+        return state.isBytecodeExtensionEnabled(id);
+    }
+
+    public void setBytecodeExtension(String id, boolean enabled) {
+        state.setBytecodeExtension(id, enabled);
     }
 
     // ---------------- 目录查询 ----------------

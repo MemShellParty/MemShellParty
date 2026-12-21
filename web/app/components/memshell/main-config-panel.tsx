@@ -21,6 +21,7 @@ import {
   JDKVersion,
   type MainConfig,
   type PackerConfig,
+  type ResultExtensionDescriptor,
   type ServerMetadata,
   type ShellToolConfigEntry,
   ShellToolType,
@@ -69,6 +70,7 @@ export default function MainConfigPanel({
   shellToolConfigs,
   serverMetadata,
   packerConfig,
+  resultExtensions,
   form,
   configError,
   isConfigRetrying,
@@ -82,6 +84,7 @@ export default function MainConfigPanel({
   shellToolConfigs: Array<ShellToolConfigEntry> | undefined;
   serverMetadata: Array<ServerMetadata> | undefined;
   packerConfig: PackerConfig | undefined;
+  resultExtensions?: Array<ResultExtensionDescriptor>;
   form: UseFormReturn<MemShellFormSchema>;
   configError: Error | null;
   isConfigRetrying: boolean;
@@ -341,7 +344,11 @@ export default function MainConfigPanel({
               ),
             )}
           </Tabs>
-          <BytecodeOptions control={form.control} classForm={form} />
+          <BytecodeOptions
+            control={form.control}
+            classForm={form}
+            resultExtensions={resultExtensions}
+          />
         </div>
       )}
       <Separator />

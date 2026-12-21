@@ -6,6 +6,7 @@ import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.ui.ObfuscationOptionsDialog;
 import com.reajason.javaweb.desktop.memshell.ui.panel.VisibleCardLayout;
 import com.reajason.javaweb.desktop.memshell.util.SwingUiUtil;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.BorderFactory;
@@ -59,6 +60,7 @@ public class ProbeMainConfigPanel extends JPanel {
     private final JPanel sleepRulesPanel = new JPanel(new MigLayout("insets 0, fillx, gapy 4, wrap 1", "[grow,fill]", "[]"));
     private final JButton addSleepRuleButton = new JButton("+ 添加服务");
     private final Map<String, JComponent> sleepRuleFields = new LinkedHashMap<String, JComponent>();
+    private final Map<String, JCheckBox> extensionChecks = new LinkedHashMap<String, JCheckBox>();
     private JPanel commandTemplateRow;
     private JPanel respHeaderNameRow;
 
@@ -101,6 +103,25 @@ public class ProbeMainConfigPanel extends JPanel {
         togglePanel.add(staticInitCheck);
         togglePanel.add(obfuscationCheck);
         add(togglePanel, "span 2, growx, wrap");
+
+        if (!controller.getResultExtensions().isEmpty()) {
+            JPanel extensionPanel = new JPanel(new MigLayout(
+                    "insets 0 " + SwingUiUtil.FIELD_COLUMN_INSET + " 0 0, gapx 12, gapy 2, wrap 4",
+                    "[]"));
+            for (ProbeShellResultExtensionRegistry.Descriptor descriptor : controller.getResultExtensions()) {
+                String label = descriptor.getLabel() == null || descriptor.getLabel().trim().isEmpty()
+                        ? descriptor.getId() : descriptor.getLabel();
+                JCheckBox checkBox = new JCheckBox(label);
+                if (descriptor.getDescription() != null && !descriptor.getDescription().trim().isEmpty()) {
+                    checkBox.setToolTipText(descriptor.getDescription());
+                }
+                checkBox.addActionListener(e -> controller.setBytecodeExtension(
+                        descriptor.getId(), checkBox.isSelected()));
+                extensionChecks.put(descriptor.getId(), checkBox);
+                extensionPanel.add(checkBox);
+            }
+            add(extensionPanel, "span 2, growx, wrap");
+        }
 
         obfuscationOptionsArea.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12));
         obfuscationOptionsArea.setToolTipText("每行一条 key=value，覆盖 STRONG 基线默认值，如 enableXOR=false");
@@ -231,6 +252,9 @@ public class ProbeMainConfigPanel extends JPanel {
             shrinkCheck.setSelected(s.isShrink());
             staticInitCheck.setSelected(s.isStaticInitialize());
             obfuscationCheck.setSelected(s.isObfuscation());
+            for (Map.Entry<String, JCheckBox> entry : extensionChecks.entrySet()) {
+                entry.getValue().setSelected(controller.isBytecodeExtensionEnabled(entry.getKey()));
+            }
             if (!s.getObfuscationOptions().equals(obfuscationOptionsArea.getText())) {
                 obfuscationOptionsArea.setText(s.getObfuscationOptions());
             }

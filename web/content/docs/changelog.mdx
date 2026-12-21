@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+1. 新增结果级字节码扩展 SPI：`MemShellResultExtension` / `ProbeShellResultExtension`，通过 `@MemShellResultExtensionMeta` / `@ProbeShellResultExtensionMeta` 声明 `id`、`label`、`description`、`order` 与 `defaultEnabled`，在生成结果组装完成后原地修改字节码
+2. 新增 `MemShellResultExtensionRegistry` / `ProbeShellResultExtensionRegistry`，支持 `ServiceLoader` 与外置 `plugins/` 插件发现、id 去重、确定性排序执行、未知 id 拒绝、执行后派生字段刷新与 ASM 字节码校验
+3. Web、桌面端与 REST/MCP 支持动态字节码扩展 checkbox：`ShellConfig.bytecodeExtensions` / `ProbeConfig.bytecodeExtensions` 控制启用项；新增 `GET /api/config/memshell-result-extensions`、`GET /api/config/probe-result-extensions` 与 MCP `memshell_capabilities` 扩展目录
+4. 示例插件新增 `ExampleMemShellResultExtension` 与 `ExampleProbeShellResultExtension`，演示通过 ASM 向注入器与探测马追加标记字段
+5. 将 `ProbeShellResult` 及探测内容配置类型移入 `memshell-party-api`，便于探测马结果扩展仅依赖 API 契约编译
+
 ## [v3.3.1](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.3.1) - 2026-12-11
 
 ### Fixed

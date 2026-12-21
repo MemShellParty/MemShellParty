@@ -1,4 +1,4 @@
-import type { PackerConfig } from "@/types/memshell";
+import type { PackerConfig, ResultExtensionDescriptor } from "@/types/memshell";
 import type { ProbeShellFormSchema } from "@/types/schema";
 
 import { InfoIcon, Minus, PackageIcon, Plus, ServerIcon, Shuffle } from "lucide-react";
@@ -81,6 +81,7 @@ interface MainConfigPanelProps {
   readonly isServersRetrying?: boolean;
   readonly onRetryServers?: () => void;
   readonly packerConfig?: PackerConfig;
+  readonly resultExtensions?: Array<ResultExtensionDescriptor>;
   readonly packerConfigError?: Error | null;
   readonly isPackerRetrying?: boolean;
   readonly onRetryPacker?: () => void;
@@ -95,6 +96,7 @@ export default function MainConfigPanel({
   isServersRetrying = false,
   onRetryServers,
   packerConfig,
+  resultExtensions,
   packerConfigError = null,
   isPackerRetrying = false,
   onRetryPacker = () => {},
@@ -586,7 +588,7 @@ export default function MainConfigPanel({
         )}
         <div className="flex flex-col gap-3">
           <ProbeClassFormField form={form} />
-          <BytecodeOptions control={form.control} />
+          <BytecodeOptions control={form.control} resultExtensions={resultExtensions} />
         </div>
       </div>
       <Separator />

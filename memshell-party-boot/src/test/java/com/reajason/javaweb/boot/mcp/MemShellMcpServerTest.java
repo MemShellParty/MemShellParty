@@ -61,6 +61,12 @@ class MemShellMcpServerTest {
                     new McpSchema.CallToolRequest("memshell_capabilities", Map.of()));
             assertNotEquals(Boolean.TRUE, capabilities.isError());
             assertFalse(capabilities.content().isEmpty());
+            JsonNode capabilitiesNode = objectMapper.readTree(
+                    ((McpSchema.TextContent) capabilities.content().get(0)).text());
+            assertTrue(capabilitiesNode.has("memShellResultExtensions"), capabilitiesNode.toString());
+            assertTrue(capabilitiesNode.has("probeResultExtensions"), capabilitiesNode.toString());
+            assertTrue(capabilitiesNode.path("memShellResultExtensions").isArray());
+            assertTrue(capabilitiesNode.path("probeResultExtensions").isArray());
 
             JsonNode memShell = callTool(client, "generate_memshell", Map.of(
                     "shellConfig", Map.of(

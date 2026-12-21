@@ -21,6 +21,7 @@ tasks.withType<JavaCompile>().configureEach {
 dependencies {
     // 宿主在运行期提供 api/core；不能把它们重新打进插件，否则会产生类型身份冲突。
     compileOnly(project(":memshell-party-core"))
+    compileOnly(libs.asm.commons)
     compileOnly(libs.metainf.services)
     annotationProcessor(libs.metainf.services)
 }

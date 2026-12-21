@@ -5,6 +5,10 @@ import com.reajason.javaweb.desktop.memshell.model.SleepRuleFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.ProbeShellValidator;
 import com.reajason.javaweb.packer.PackerCategory;
+import com.reajason.javaweb.probe.ProbeShellResult;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtension;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtensionMeta;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -156,5 +160,32 @@ class ProbeShellFormControllerTest {
         ProbeShellFormState snapshot = c.getState().copy();
         c.setHost("changed.dnslog.cn");
         assertFalse(snapshot.getHost().equals(c.getState().getHost()));
+    }
+
+    @Test
+    void probeResultExtensionsDefaultFromCatalogAndSurviveSnapshotCopy() {
+        ProbeShellResultExtensionRegistry registry = ProbeShellResultExtensionRegistry.getInstance();
+        registry.reset();
+        try {
+            registry.register(new ProbeDefaultEnabledExtension());
+            ProbeShellFormController c = newController();
+
+            assertEquals(1, c.getResultExtensions().size());
+            assertEquals("gui-probe-extension", c.getResultExtensions().get(0).getId());
+            assertTrue(c.isBytecodeExtensionEnabled("gui-probe-extension"));
+            c.setBytecodeExtension("gui-probe-extension", false);
+            assertFalse(c.getState().isBytecodeExtensionEnabled("gui-probe-extension"));
+            ProbeShellFormState snapshot = c.getState().copy();
+            assertFalse(snapshot.isBytecodeExtensionEnabled("gui-probe-extension"));
+        } finally {
+            registry.reset();
+        }
+    }
+
+    @ProbeShellResultExtensionMeta(id = "gui-probe-extension", label = "GUI Probe Test", defaultEnabled = true)
+    static class ProbeDefaultEnabledExtension implements ProbeShellResultExtension {
+        @Override
+        public void modify(ProbeShellResult result) {
+        }
     }
 }

@@ -206,3 +206,10 @@ static {
 探测马没有注入器，因此打包方式列表中会过滤掉 Agent、XXL-JOB 与 Jar 三类。留空表示直接输出探测类字节的 Base64，其余打包方式会把同一个类包装成 JSP、表达式、反序列化等载荷。
 
 SpEL 系打包方式受 10000 字符表达式上限约束，启用混淆时会自动关闭；通过 HTTP Header 传输的载荷超过 4KB 会给出预警，可能触发 400 Bad Request。
+
+
+### 字节码扩展
+
+Web 与桌面端会读取服务端 `ProbeShellResultExtensionRegistry` 中的 SPI 扩展，在字节码选项区域动态渲染「字节码扩展」checkbox；未安装任何扩展插件时不显示该区域。文案、提示说明、排序和默认值来自 `@ProbeShellResultExtensionMeta`。
+
+勾选结果通过 `probeConfig.bytecodeExtensions`（`Map<String, Boolean>`，key 为扩展 `id`）传给 REST 与 MCP。探测马生成完成后按 `order` 顺序执行已启用的扩展，直接修改最终 `ProbeShellResult` 的 shell 字节；每次修改后自动刷新 `shellSize` / `shellBytesBase64Str`，并用 ASM 校验字节码可解析且类名与结果声明一致。配置中出现未注册的扩展 `id` 时会直接报错。扩展编写方式与示例见[插件扩展](/docs/plugin#扩展结果字节码)。

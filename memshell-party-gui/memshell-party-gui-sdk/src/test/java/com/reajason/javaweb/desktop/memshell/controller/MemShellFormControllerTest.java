@@ -3,8 +3,12 @@ package com.reajason.javaweb.desktop.memshell.controller;
 import com.reajason.javaweb.desktop.memshell.model.MemShellFormState;
 import com.reajason.javaweb.desktop.memshell.service.ConfigCatalogService;
 import com.reajason.javaweb.desktop.memshell.validation.MemShellValidator;
+import com.reajason.javaweb.memshell.MemShellResult;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.ShellTool;
 import com.reajason.javaweb.memshell.ToolConfigFactory;
+import com.reajason.javaweb.memshell.spi.MemShellResultExtension;
+import com.reajason.javaweb.memshell.spi.MemShellResultExtensionMeta;
 import com.reajason.javaweb.memshell.config.ObfuscationScope;
 import com.reajason.javaweb.packer.PackerCategory;
 import org.junit.jupiter.api.Test;
@@ -236,5 +240,35 @@ class MemShellFormControllerTest {
 
         c.setShellType("WebSocket");
         assertFalse(c.isToolParamVisible("paramName"));
+    }
+
+    @Test
+    void resultExtensionsDefaultFromCatalogAndSurviveSnapshotCopy() {
+        MemShellResultExtensionRegistry registry = MemShellResultExtensionRegistry.getInstance();
+        registry.reset();
+        try {
+            registry.register(new DefaultEnabledExtension());
+            MemShellFormController c = newController();
+
+            assertEquals(1, c.getResultExtensions().size());
+            assertEquals("gui-test-extension", c.getResultExtensions().get(0).getId());
+            assertTrue(c.isBytecodeExtensionEnabled("gui-test-extension"));
+            c.setBytecodeExtension("gui-test-extension", false);
+            assertFalse(c.getState().isBytecodeExtensionEnabled("gui-test-extension"));
+
+            c.setBytecodeExtension("gui-test-extension", true);
+            MemShellFormState snapshot = c.getState().copy();
+            c.setBytecodeExtension("gui-test-extension", false);
+            assertTrue(snapshot.isBytecodeExtensionEnabled("gui-test-extension"));
+        } finally {
+            registry.reset();
+        }
+    }
+
+    @MemShellResultExtensionMeta(id = "gui-test-extension", label = "GUI Test", defaultEnabled = true)
+    static class DefaultEnabledExtension implements MemShellResultExtension {
+        @Override
+        public void modify(MemShellResult result) {
+        }
     }
 }

@@ -1,3 +1,4 @@
+import type { ResultExtensionDescriptor } from "@/types/memshell";
 import type { MemShellFormSchema } from "@/types/schema";
 import type { Control, FieldValues, Path, UseFormReturn } from "react-hook-form";
 
@@ -22,6 +23,7 @@ interface BytecodeConfigFormValues extends FieldValues {
   staticInitialize?: boolean;
   obfuscation?: boolean;
   obfuscationOptions?: string;
+  bytecodeExtensions?: Record<string, boolean>;
 }
 
 type ToggleFieldName =
@@ -64,10 +66,13 @@ const TOGGLE_FIELDS: Array<ToggleField> = [
 export function BytecodeOptions<T extends BytecodeConfigFormValues>({
   control,
   classForm,
+  resultExtensions,
 }: Readonly<{
   control: Control<T>;
   /** 内存马生成页传入表单以展示随机类名和回显模式配置 */
   classForm?: UseFormReturn<MemShellFormSchema>;
+  /** 服务端 SPI 目录下发的字节码结果扩展，动态渲染 checkbox */
+  resultExtensions?: Array<ResultExtensionDescriptor>;
 }>) {
   const { t } = useTranslation(["common"]);
 
@@ -110,6 +115,61 @@ export function BytecodeOptions<T extends BytecodeConfigFormValues>({
       <div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
         {TOGGLE_FIELDS.map(renderToggle)}
       </div>
+      {resultExtensions && resultExtensions.length > 0 && (
+        <>
+          <Separator />
+          <Controller
+            control={control}
+            name={"bytecodeExtensions" as Path<T>}
+            render={({ field: controllerField }) => {
+              // 整个 map 作为单个字段更新，扩展 id 即使包含点号也不会被 RHF 当成嵌套路径。
+              const values = (controllerField.value ?? {}) as Record<string, boolean>;
+              return (
+                <div className="flex flex-col gap-3">
+                  <span className="text-sm font-medium">{t("common:bytecodeExtensions")}</span>
+                  <div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
+                    {resultExtensions.map((extension) => {
+                      const checkboxId = `bytecode-extension-${extension.id}`;
+                      const label = extension.label || extension.id;
+                      const checked =
+                        typeof values[extension.id] === "boolean"
+                          ? values[extension.id]
+                          : extension.defaultEnabled;
+                      return (
+                        <div key={extension.id} className="flex items-center gap-2">
+                          <Checkbox
+                            id={checkboxId}
+                            checked={checked}
+                            onCheckedChange={(nextChecked) =>
+                              controllerField.onChange({
+                                ...values,
+                                [extension.id]: nextChecked === true,
+                              })
+                            }
+                          />
+                          <Label htmlFor={checkboxId} className="whitespace-nowrap">
+                            {label}
+                          </Label>
+                          {extension.description && (
+                            <Tooltip>
+                              <TooltipTrigger>
+                                <InfoIcon className="h-3.5 w-3.5 cursor-help text-muted-foreground" />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>{extension.description}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

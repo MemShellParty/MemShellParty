@@ -56,6 +56,11 @@ public class MemShellFormState {
      */
     private final Map<String, String> toolParams = new LinkedHashMap<String, String>();
 
+    /**
+     * 结果级字节码扩展开关：extensionId -> checked；默认值由控制器按 SPI 目录补齐。
+     */
+    private final Map<String, Boolean> bytecodeExtensions = new LinkedHashMap<String, Boolean>();
+
     public MemShellFormState copy() {
         MemShellFormState c = new MemShellFormState();
         c.server = server;
@@ -78,7 +83,22 @@ public class MemShellFormState {
         c.packingMethod = packingMethod;
         c.customInputMode = customInputMode;
         c.toolParams.putAll(toolParams);
+        c.bytecodeExtensions.putAll(bytecodeExtensions);
         return c;
+    }
+
+    public Map<String, Boolean> getBytecodeExtensions() {
+        return bytecodeExtensions;
+    }
+
+    public boolean isBytecodeExtensionEnabled(String id) {
+        return Boolean.TRUE.equals(bytecodeExtensions.get(id));
+    }
+
+    public void setBytecodeExtension(String id, boolean enabled) {
+        if (id != null && !id.trim().isEmpty()) {
+            bytecodeExtensions.put(id.trim(), enabled);
+        }
     }
 
     public Map<String, String> getToolParams() {

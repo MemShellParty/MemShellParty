@@ -10,12 +10,14 @@ import com.reajason.javaweb.boot.service.GenerationService;
 import com.reajason.javaweb.boot.service.RemoteOptionsChannel;
 import com.reajason.javaweb.boot.service.RemoteOptionsService;
 import com.reajason.javaweb.memshell.MemShellGenerator;
+import com.reajason.javaweb.memshell.MemShellResultExtensionRegistry;
 import com.reajason.javaweb.memshell.PackerRegistry;
 import com.reajason.javaweb.memshell.ToolConfigFactory;
 import com.reajason.javaweb.memshell.config.ObfuscationScope;
 import com.reajason.javaweb.memshell.obfuscation.OptionRegistry;
 import com.reajason.javaweb.probe.ProbeContent;
 import com.reajason.javaweb.probe.ProbeMethod;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
 import com.reajason.javaweb.probe.generator.response.ResponseGenerator;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -51,7 +53,8 @@ public class MemShellMcpTools {
             List everything this server can generate: supported target servers mapped to their shell tools \
             and shell (injector) types, every shell tool's configurable parameters (name, type, enum options, \
             basic/advanced group), available payload packers, probe methods/contents and probe ResponseBody/ResponseHeader servers, \
-            and class obfuscation options (name, type, default value, valid range) and memshell obfuscation scopes. \
+            class obfuscation options (name, type, default value, valid range), memshell obfuscation scopes, \
+            and optional bytecode result extensions (id, label, description, defaultEnabled) for memshell and probe results. \
             For fields whose ui.kind is remote-select, call list_remote_options with their tool and field name to \
             obtain valid option identifiers. Always call this first to discover valid values before calling \
             generate_memshell or generate_probe_shell.""")
@@ -65,6 +68,8 @@ public class MemShellMcpTools {
         result.put("probeResponseServers", ResponseGenerator.getSupportedServers());
         result.put("obfuscationOptions", OptionRegistry.describeAll());
         result.put("obfuscationScopes", Arrays.stream(ObfuscationScope.values()).map(Enum::name).toList());
+        result.put("memShellResultExtensions", MemShellResultExtensionRegistry.getInstance().listDescriptors());
+        result.put("probeResultExtensions", ProbeShellResultExtensionRegistry.getInstance().listDescriptors());
         return result;
     }
 
@@ -102,6 +107,10 @@ public class MemShellMcpTools {
             shellConfig.obfuscationScope selects ALL (default: shell, complete injector group, helper and response wrapper), \
             MEMSHELL_INJECTOR (shell and complete injector group), INJECTOR (complete injector group only), \
             or MEMSHELL (main shell only). \
+            shellConfig.bytecodeExtensions is an optional map of result extension id -> boolean (false unless set). \
+            Extension ids must come from memShellResultExtensions in memshell_capabilities; unknown ids are rejected. \
+            Enabled extensions run in ascending order after the result is assembled and may modify shell/injector/helper \
+            bytecode and inner classes; derived size/base64 fields are refreshed automatically. \
             packer picks the payload format: use a name listed under packers in memshell_capabilities \
             (a category's children are the concrete variants; e.g. DefaultBase64, JSP, ScriptEngine, JavaDeserialize). \
             Leave it blank to produce the raw injector Base64 without any packer. \
@@ -147,6 +156,10 @@ public class MemShellMcpTools {
             probeConfig.obfuscation enables class obfuscation (disabled by default), same structure as generate_memshell. \
             SpEL-based packers automatically disable obfuscation to respect the 10000-character expression limit; \
             SpringGzipJDK17 packers enforce org.springframework.expression as the probe class package. \
+            probeConfig.bytecodeExtensions is an optional map of result extension id -> boolean (false unless set). \
+            Extension ids must come from probeResultExtensions in memshell_capabilities; unknown ids are rejected. \
+            Enabled extensions run in ascending order after the probe result is assembled and may modify the shell bytecode; \
+            derived size/base64 fields are refreshed automatically. \
             Returns {"probeShellResult": {...}, "packResult": "<payload>"}. packResult is the final payload in the selected \
             packer format; probeShellResult contains the class name, size, base64 class bytes and the resolved configs.""")
     public ProbeShellGenerateResponse generateProbeShell(

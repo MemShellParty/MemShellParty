@@ -1,30 +1,34 @@
 ---
 title: 插件扩展
 icon: Puzzle
-description: 3.0.0 SPI：扩展 server、shellTool 与 packer，可随宿主依赖内置，也可作为外置 jar 放入 plugins/
+description: 3.0.0 SPI：扩展 server、shellTool、packer 与结果字节码扩展，可随宿主依赖内置，也可作为外置 jar 放入 plugins/
 ---
 
-3.0.0 起生成能力全部由 `ServiceLoader` 发现，扩展点有三类：
+3.0.0 起生成能力全部由 `ServiceLoader` 发现，扩展点分为生成能力与结果字节码扩展五类：
 
 | 扩展面 | 接口 | 元数据 | 注册表 | 注册名 |
 | --- | --- | --- | --- | --- |
 | server | `ServerProvider` | `@ServerMeta` | `MemShellRegistry` | `ShellConfig.server` |
 | shellTool | `ShellToolProvider` | `@ShellToolMeta` | `MemShellRegistry` | `ShellConfig.shellTool` |
 | packer | `Packer` | `@PackerMeta` | `PackerRegistry` | REST/MCP 的 `packer`、GUI 打包方式 |
+| MemShellResult 字节码扩展 | `MemShellResultExtension` | `@MemShellResultExtensionMeta` | `MemShellResultExtensionRegistry` | `id` / `ShellConfig.bytecodeExtensions` |
+| ProbeShellResult 字节码扩展 | `ProbeShellResultExtension` | `@ProbeShellResultExtensionMeta` | `ProbeShellResultExtensionRegistry` | `id` / `ProbeConfig.bytecodeExtensions` |
 
-注册名必须唯一。内置项先于插件注册，重名时保留先注册项并记录警告。`order` 决定列表展示顺序
-（内置 server 用 0–999，插件建议 1000+）。
+注册名（结果扩展为 `id`）必须唯一。内置项先于插件注册，重名时保留先注册项并记录警告。`order` 决定列表展示顺序
+（内置 server 用 0–999，插件建议 1000+）与结果扩展的执行顺序。
 
 ### 可运行参考示例
 
 [`memshell-party-example-plugin`](https://github.com/MemShellParty/MemShellParty/tree/master/memshell-party-examples/memshell-party-example-plugin)
-一个 jar 同时提供三类实现，不含 GUI 代码：
+一个 jar 同时提供五类实现，不含 GUI 代码：
 
 | 文件 | 作用 |
 | --- | --- |
 | `ExampleServerProvider` / `ExampleServer` / `ExampleInjector` | 注册 `ExamplePluginServer`，挂载类型 `Example` |
 | `ExampleShellToolProvider` / `ExampleShellToolConfig` / `ExampleShellGenerator` / `ExampleShell` | 注册 `ExamplePluginTool`，参数 `value` |
 | `ExamplePacker` | 注册 `ExampleBase64URL`，挂在 `Base64` 分组 |
+| `ExampleMemShellResultExtension` | 注册内存马结果扩展 `example-injector-marker`，向注入器追加标记字段 |
+| `ExampleProbeShellResultExtension` | 注册探测马结果扩展 `example-probe-marker`，向探测马追加标记字段 |
 
 构建并安装：
 
@@ -44,6 +48,9 @@ curl -s http://127.0.0.1:8080/api/config | jq '."ExamplePluginServer"'
 # {"ExamplePluginTool":["Example"]}
 
 curl -s http://127.0.0.1:8080/api/config/packers/tree | jq '.[] | select(.name=="Base64")'
+
+curl -s http://127.0.0.1:8080/api/config/memshell-result-extensions | jq
+curl -s http://127.0.0.1:8080/api/config/probe-result-extensions | jq
 ```
 
 生成一次示例产物（示例注入器只演示生成链路，不针对真实容器）：
@@ -51,7 +58,7 @@ curl -s http://127.0.0.1:8080/api/config/packers/tree | jq '.[] | select(.name==
 ```bash
 curl -s -X POST http://127.0.0.1:8080/api/memshell/generate \
   -H 'Content-Type: application/json' \
-  -d '{"shellConfig":{"server":"ExamplePluginServer","shellTool":"ExamplePluginTool","shellType":"Example"},"shellToolConfig":{"value":"demo"}}'
+  -d '{"shellConfig":{"server":"ExamplePluginServer","shellTool":"ExamplePluginTool","shellType":"Example","bytecodeExtensions":{"example-injector-marker":true}},"shellToolConfig":{"value":"demo"}}'
 ```
 
 桌面发行版与 boot 读同一个目录，MCP 的 `memshell_capabilities` 会列出同一批名字。插件只扫描目录第一层的
@@ -285,6 +292,57 @@ JNA、Jackson 等可选依赖。
 `PackerRegistry.pack(name, result)` 是统一入口：名称为空返回原始 Base64，`JarPacker` 返回 jar 字节的
 Base64。注册名不能与内置或其他插件重复。
 
+### 扩展结果字节码
+
+结果扩展在生成流程最后执行，直接修改已经组装完成的 `MemShellResult` 或 `ProbeShellResult`，
+不绑定 server、shellTool 或 shellType，也没有额外的上下文对象。前端与桌面端会把所有已注册扩展动态渲染成
+「字节码扩展」区域的 checkbox；勾选状态保存在 `ShellConfig.bytecodeExtensions` /
+`ProbeConfig.bytecodeExtensions`（`Map<String, Boolean>`，key 为扩展 `id`）。
+
+```java
+@MetaInfServices(MemShellResultExtension.class)
+@MemShellResultExtensionMeta(
+        id = "my-injector-marker",
+        label = "追加标记字段",
+        description = "向最终注入器字节码追加自定义静态字段",
+        order = 1000,
+        defaultEnabled = false)
+public class MyInjectorMarkerExtension implements MemShellResultExtension {
+    @Override
+    public void modify(MemShellResult result) {
+        result.setInjectorBytes(transform(result.getInjectorBytes()));
+    }
+}
+```
+
+探测马扩展接口为 `ProbeShellResultExtension`，对应元数据注解 `@ProbeShellResultExtensionMeta`，
+`modify(ProbeShellResult result)` 通常修改 `result.setShellBytes(...)`。示例插件中的两个扩展使用 ASM 分别向
+注入器与探测马类追加 `exampleExtensionMarker` 静态字段；插件以 `compileOnly` 引入 ASM 即可，运行期由宿主提供。
+
+元数据字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 必填且唯一，作为配置 map 的 key；空白、重复会被校验拦截或记录加载警告 |
+| `label` | checkbox 文案，留空回退为 `id` |
+| `description` | 可选说明，前端与桌面端作为提示展示 |
+| `order` | 执行顺序，越小越先执行，默认 1000；同序按 `id` 排序 |
+| `defaultEnabled` | 未配置该 id 时 checkbox 的默认勾选状态，默认 false |
+
+执行规则：
+
+1. `MemShellGenerator` 与 `ProbeShellGenerator` 在结果组装完成后自动调用对应注册表的 `apply(result)`。
+2. 配置 map 中值为 `true` 的扩展按 `order`、`id`、实现类名依次执行；值缺失或 `false` 表示不执行。
+3. 配置中出现未注册的扩展 id 时直接抛出 `InvalidInputException`（MCP 与 REST 均返回参数错误），避免把插件卸载后的旧值静默忽略。
+4. 每个扩展执行后立即重建 `*Size` 与 `*Base64Str` 派生字段，并用 ASM `ClassReader` 校验字节码：不能为 null、必须可解析、类名必须与结果中声明的类名一致；`injectorInnerClassBytes` 中每个内部类也会逐个校验。
+5. 单个扩展抛出的异常会带上扩展 id 包装为 `GenerationException`（`InvalidInputException` 保留类型）；`PluginBootstrap.validate` 会检查元数据与重复 id。
+
+目录接口与 MCP 同步暴露扩展描述（`id`、`label`、`description`、`order`、`defaultEnabled`）：
+`GET /api/config/memshell-result-extensions`、`GET /api/config/probe-result-extensions`，以及
+`memshell_capabilities` 中的 `memShellResultExtensions` / `probeResultExtensions`。其余客户端可直接调用
+`MemShellResultExtensionRegistry.getInstance().listDescriptors()` /
+`ProbeShellResultExtensionRegistry.getInstance().listDescriptors()`。
+
 ### 校验插件目录
 
 `PluginBootstrap.validate(Path)` 只读检查一个插件目录，不注册任何 provider，也不会改写
@@ -297,11 +355,12 @@ report.getErrors();    // 模板缺失、契约方法缺失、provider 实例化
 report.getWarnings();  // 不阻止加载、但特定配置下会失败的问题，如模板没有无参构造
 ```
 
-检查覆盖三类 SPI：实现类名格式、可加载性、是否实现对应接口、public 无参构造与实例化；server 的每个注入器
+检查覆盖上述五类 SPI：实现类名格式、可加载性、是否实现对应接口、public 无参构造与实例化；server 的每个注入器
 模板是否存在并满足 `InjectorTemplateValidator` 的契约，以及 `getToolMappingOverrides()` 里的每个 shell 模板
 是否有对应注入器并能找到；shell tool 的 generator/config 类、
-`(ShellConfig, configClass)` 构造器与每个 shell 模板类；packer 的 `@PackerMeta` 与注册名。写错的模板类名、
-缺失的契约方法都会在这一步暴露，而不是等到用户点「生成」才失败。
+`(ShellConfig, configClass)` 构造器与每个 shell 模板类；packer 的 `@PackerMeta` 与注册名；结果扩展的
+`@MemShellResultExtensionMeta` / `@ProbeShellResultExtensionMeta`、非空 `id` 与同类型扩展内的 id 去重。
+写错的模板类名、缺失的契约方法或非法扩展元数据都会在这一步暴露，而不是等到用户点「生成」才失败。
 
 ### 打包为外置插件
 
@@ -331,12 +390,14 @@ tasks.shadowJar {
 }
 ```
 
-也可以手写 `META-INF/services/` 下的三个文件：
+也可以手写 `META-INF/services/` 下的五个文件：
 
 ```text
 META-INF/services/com.reajason.javaweb.memshell.spi.ServerProvider
 META-INF/services/com.reajason.javaweb.memshell.spi.ShellToolProvider
 META-INF/services/com.reajason.javaweb.packer.Packer
+META-INF/services/com.reajason.javaweb.memshell.spi.MemShellResultExtension
+META-INF/services/com.reajason.javaweb.probe.spi.ProbeShellResultExtension
 ```
 
 每行一个实现类全名。宿主启动时 `PluginBootstrap` 用独立类加载器扫描 `plugins/` 下的 jar：
@@ -367,7 +428,7 @@ META-INF/services/com.reajason.javaweb.packer.Packer
 name=Example Plugin
 version=1.0.0
 author=Example Author
-description=示例 server / shellTool / packer 插件
+description=示例 server / shellTool / packer 与字节码扩展插件
 homepage=https://github.com/example/example-plugin
 license=MIT
 source=https://github.com/example/example-plugin

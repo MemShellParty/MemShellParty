@@ -6,11 +6,16 @@ import com.reajason.javaweb.memshell.config.ShellToolConfig;
 import com.reajason.javaweb.memshell.server.AbstractServer;
 import com.reajason.javaweb.memshell.server.InjectorMapping;
 import com.reajason.javaweb.memshell.server.ToolMapping;
+import com.reajason.javaweb.memshell.spi.MemShellResultExtension;
+import com.reajason.javaweb.memshell.spi.MemShellResultExtensionMeta;
 import com.reajason.javaweb.memshell.spi.ServerProvider;
 import com.reajason.javaweb.memshell.spi.ShellToolProvider;
 import com.reajason.javaweb.memshell.validation.InjectorTemplateValidator;
 import com.reajason.javaweb.packer.Packer;
 import com.reajason.javaweb.packer.PackerMeta;
+import com.reajason.javaweb.probe.ProbeShellResultExtensionRegistry;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtension;
+import com.reajason.javaweb.probe.spi.ProbeShellResultExtensionMeta;
 import net.bytebuddy.description.type.TypeDescription;
 
 import java.io.BufferedReader;
@@ -31,16 +36,18 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 
 /**
- * boot 与桌面发行版共用的启动期插件入口。只装载三类核心 SPI，不接管宿主的其他 SPI。
+ * boot 与桌面发行版共用的启动期插件入口。只装载核心 SPI，不接管宿主的其他 SPI。
  */
 public final class PluginBootstrap {
     public static final String DIRECTORY_PROPERTY = "memshell.plugins.dir";
@@ -53,13 +60,17 @@ public final class PluginBootstrap {
     private static final String[] SPI_SERVICES = {
             "com.reajason.javaweb.memshell.spi.ServerProvider",
             "com.reajason.javaweb.memshell.spi.ShellToolProvider",
-            "com.reajason.javaweb.packer.Packer"
+            "com.reajason.javaweb.packer.Packer",
+            "com.reajason.javaweb.memshell.spi.MemShellResultExtension",
+            "com.reajason.javaweb.probe.spi.ProbeShellResultExtension"
     };
 
     private static final String[] SPI_SERVICE_NAMES = {
             "ServerProvider",
             "ShellToolProvider",
-            "Packer"
+            "Packer",
+            "MemShellResultExtension",
+            "ProbeShellResultExtension"
     };
 
     private static volatile PluginLoadResult lastResult;
@@ -139,6 +150,16 @@ public final class PluginBootstrap {
             } catch (RuntimeException | LinkageError e) {
                 warnings.add("初始化 packer 插件失败: " + SpiLoader.message(e));
             }
+            try {
+                MemShellResultExtensionRegistry.getInstance().init();
+            } catch (RuntimeException | LinkageError e) {
+                warnings.add("初始化 MemShellResultExtension 插件失败: " + SpiLoader.message(e));
+            }
+            try {
+                ProbeShellResultExtensionRegistry.getInstance().init();
+            } catch (RuntimeException | LinkageError e) {
+                warnings.add("初始化 ProbeShellResultExtension 插件失败: " + SpiLoader.message(e));
+            }
         } finally {
             // 预热的 provider 会保留自己的 defining loader；恢复 TCCL 可避免加载 GuiExtension、
             // Spring 自动配置及插件中的其他 SPI。
@@ -146,6 +167,8 @@ public final class PluginBootstrap {
         }
         warnings.addAll(MemShellRegistry.getInstance().getLoadErrors());
         warnings.addAll(PackerRegistry.getInstance().getLoadErrors());
+        warnings.addAll(MemShellResultExtensionRegistry.getInstance().getLoadErrors());
+        warnings.addAll(ProbeShellResultExtensionRegistry.getInstance().getLoadErrors());
         PluginLoadResult result = new PluginLoadResult(normalizedDirectory, loadedJars, plugins, warnings);
         lastResult = result;
         return result;
@@ -171,6 +194,8 @@ public final class PluginBootstrap {
      *   <li>shell tool 的 generator/config 类与 {@code (ShellConfig, configClass)} 构造器，
      *       以及每个 shell 模板类是否存在</li>
      *   <li>packer 是否有 {@link PackerMeta} 且注册名非空</li>
+     *   <li>结果扩展是否有 {@link MemShellResultExtensionMeta} /
+     *       {@link ProbeShellResultExtensionMeta} 且 id 非空、不重复</li>
      * </ul>
      *
      * @param directory 插件目录；不存在时返回空报告，不报错
@@ -212,8 +237,11 @@ public final class PluginBootstrap {
         List<AbstractServer> servers = new ArrayList<>();
         List<ShellToolProvider> shellTools = new ArrayList<>();
         List<Packer> packers = new ArrayList<>();
+        List<MemShellResultExtension> memShellExtensions = new ArrayList<>();
+        List<ProbeShellResultExtension> probeShellExtensions = new ArrayList<>();
         for (Path jar : pluginJars) {
-            collectProviders(jar, pluginLoader, servers, shellTools, packers, errors);
+            collectProviders(jar, pluginLoader, servers, shellTools, packers,
+                    memShellExtensions, probeShellExtensions, errors);
         }
         for (AbstractServer server : servers) {
             try {
@@ -232,11 +260,14 @@ public final class PluginBootstrap {
         for (Packer packer : packers) {
             validatePacker(packer, errors);
         }
+        validateResultExtensions(memShellExtensions, probeShellExtensions, errors);
         return new PluginValidationReport(normalizedDirectory, pluginJars, errors, warnings);
     }
 
     private static void collectProviders(Path jar, ClassLoader pluginLoader, List<AbstractServer> servers,
                                          List<ShellToolProvider> shellTools, List<Packer> packers,
+                                         List<MemShellResultExtension> memShellExtensions,
+                                         List<ProbeShellResultExtension> probeShellExtensions,
                                          List<String> errors) {
         try (JarFile jarFile = new JarFile(jar.toFile())) {
             for (String spiService : SPI_SERVICES) {
@@ -266,6 +297,10 @@ public final class PluginBootstrap {
                         shellTools.add((ShellToolProvider) instance);
                     } else if (instance instanceof Packer) {
                         packers.add((Packer) instance);
+                    } else if (instance instanceof MemShellResultExtension) {
+                        memShellExtensions.add((MemShellResultExtension) instance);
+                    } else if (instance instanceof ProbeShellResultExtension) {
+                        probeShellExtensions.add((ProbeShellResultExtension) instance);
                     }
                 }
             }
@@ -442,6 +477,33 @@ public final class PluginBootstrap {
                 errors.add(source + " / " + entry.getKey() + ": shell 模板类名为空");
             } else if (!classFileExists(className, pluginLoader)) {
                 errors.add(source + " / " + entry.getKey() + ": shell 模板不存在 " + className);
+            }
+        }
+    }
+
+    private static void validateResultExtensions(List<MemShellResultExtension> memShellExtensions,
+                                                 List<ProbeShellResultExtension> probeShellExtensions,
+                                                 List<String> errors) {
+        Set<String> memShellIds = new HashSet<>();
+        for (MemShellResultExtension extension : memShellExtensions) {
+            MemShellResultExtensionMeta meta = extension.getClass().getAnnotation(MemShellResultExtensionMeta.class);
+            if (meta == null) {
+                errors.add(extension.getClass().getName() + ": 缺少 @MemShellResultExtensionMeta");
+            } else if (isBlank(meta.id())) {
+                errors.add(extension.getClass().getName() + ": @MemShellResultExtensionMeta.id 为空");
+            } else if (!memShellIds.add(meta.id().trim())) {
+                errors.add(extension.getClass().getName() + ": MemShellResultExtension id 重复: " + meta.id().trim());
+            }
+        }
+        Set<String> probeIds = new HashSet<>();
+        for (ProbeShellResultExtension extension : probeShellExtensions) {
+            ProbeShellResultExtensionMeta meta = extension.getClass().getAnnotation(ProbeShellResultExtensionMeta.class);
+            if (meta == null) {
+                errors.add(extension.getClass().getName() + ": 缺少 @ProbeShellResultExtensionMeta");
+            } else if (isBlank(meta.id())) {
+                errors.add(extension.getClass().getName() + ": @ProbeShellResultExtensionMeta.id 为空");
+            } else if (!probeIds.add(meta.id().trim())) {
+                errors.add(extension.getClass().getName() + ": ProbeShellResultExtension id 重复: " + meta.id().trim());
             }
         }
     }
