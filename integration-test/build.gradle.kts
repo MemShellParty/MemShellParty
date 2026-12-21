@@ -71,6 +71,7 @@ fun Test.configureIntegrationJvm() {
     )
     testLogging {
         events("passed", "skipped", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
     // 类级并发度：CI 各 middleware job 按容器重量传 -PitParallelism=N（WAS 给 2）
     val parallelism = providers.gradleProperty("itParallelism").orElse("3")
