@@ -201,13 +201,73 @@ public class WebLogicRawWsInjector {
     @SuppressWarnings("unchecked")
     public void inject(Object context, Object shell) throws Exception {
         Object filterManager = invokeMethod(context, "getFilterManager", null, null);
-        if (((Map) getFieldValue(filterManager, "filters")).containsKey(getClassName())) {
-            return;
+        if (filterManager == null) {
+            throw new IllegalStateException("WebLogic FilterManager is null");
         }
-        invokeMethod(filterManager, "registerFilter", new Class[]{String.class, String.class, String[].class, String[].class, Map.class, String[].class}, new Object[]{getClassName(), getClassName(), new String[]{getUrlPattern()}, null, null, new String[]{"REQUEST", "FORWARD", "INCLUDE", "ERROR"}});
-        List<Object> filterPatternList = (List<Object>) getFieldValue(filterManager, "filterPatternList");
-        Object curFilterInfo = filterPatternList.remove(filterPatternList.size() - 1);
-        filterPatternList.add(0, curFilterInfo);
+        synchronized (filterManager) {
+            String filterName = getClassName();
+            Map filters = (Map) getFieldValue(filterManager, "filters");
+            if (filters == null) {
+                throw new IllegalStateException("WebLogic FilterManager.filters is null");
+            }
+            if (!filters.containsKey(filterName)) {
+                registerFilter(filterManager, filterName);
+            }
+            if (!filters.containsKey(filterName)) {
+                // loadFilter 初始化失败时 registerFilter 会静默返回，重试一次以覆盖瞬时失败
+                registerFilter(filterManager, filterName);
+            }
+            if (!filters.containsKey(filterName)) {
+                throw new IllegalStateException("WebLogic registerFilter did not register filter: " + filterName);
+            }
+            List<Object> filterPatternList = (List<Object>) getFieldValue(filterManager, "filterPatternList");
+            if (filterPatternList == null) {
+                throw new IllegalStateException("WebLogic FilterManager.filterPatternList is null");
+            }
+            int ownIndex = findFilterInfoIndex(filterPatternList, filterName);
+            if (ownIndex < 0) {
+                registerFilter(filterManager, filterName);
+                ownIndex = findFilterInfoIndex(filterPatternList, filterName);
+            }
+            if (ownIndex < 0) {
+                throw new IllegalStateException("WebLogic filter mapping missing after registration: " + filterName);
+            }
+            if (ownIndex > 0) {
+                Object ownFilterInfo = filterPatternList.remove(ownIndex);
+                filterPatternList.add(0, ownFilterInfo);
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void registerFilter(Object filterManager, String filterName) throws Exception {
+        invokeMethod(filterManager, "registerFilter",
+                new Class[]{String.class, String.class, String[].class, String[].class, Map.class, String[].class},
+                new Object[]{filterName, filterName, new String[]{getUrlPattern()}, null, null,
+                        new String[]{"REQUEST", "FORWARD", "INCLUDE", "ERROR"}});
+    }
+
+    @SuppressWarnings("all")
+    private int findFilterInfoIndex(List<Object> filterPatternList, String filterName) {
+        for (int i = 0; i < filterPatternList.size(); i++) {
+            Object filterInfo = filterPatternList.get(i);
+            if (filterInfo == null) {
+                continue;
+            }
+            String name = null;
+            try {
+                name = (String) invokeMethod(filterInfo, "getFilterName", null, null);
+            } catch (Throwable ignored) {
+                try {
+                    name = (String) getFieldValue(filterInfo, "filterName");
+                } catch (Throwable ignored2) {
+                }
+            }
+            if (filterName.equals(name)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Override

@@ -52,8 +52,12 @@ public class VulTool {
                 .header("Referer", uploadUrl)
                 .build();
         try (Response response = CLIENT.newCall(request).execute()) {
-            System.out.println(response.body().string());
-            assertEquals(200, response.code());
+            String body = response.body().string();
+            System.out.println(body);
+            assertEquals(200, response.code(), "JSP upload failed for " + filename + ": " + body);
+            if (body.contains("file upload failed:")) {
+                throw new AssertionError("JSP upload failed for " + filename + ": " + body);
+            }
         }
     }
 
