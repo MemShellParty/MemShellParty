@@ -251,30 +251,45 @@ public class TomcatRawWsInjector {
             }
         }
 
-        try {
-            // Tomcat 7+/8+ 内部与 findFilterMaps 使用同一把锁，保证映射发布可见
-            invokeMethod(context, "addFilterMapBefore", new Class[]{filterMapClass}, new Object[]{filterMap});
-        } catch (NoSuchMethodException e) {
-            // Tomcat 5/6 没有 addFilterMapBefore，按原实现前插
-            addFilterMapFirst(context, filterMap, filterMapClass);
-        }
+        addFilterMapFirst(context, filterMap, filterMapClass);
     }
 
     @SuppressWarnings("all")
     private void addFilterMapFirst(Object context, Object filterMap, Class<?> filterMapClass) throws Exception {
         Object currentFilterMaps = getFieldValue(context, "filterMaps");
-        synchronized (currentFilterMaps) {
-            Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
-            Object[] results = (Object[]) Array.newInstance(filterMapClass, filterMaps.length + 1);
-            results[0] = filterMap;
-            System.arraycopy(filterMaps, 0, results, 1, filterMaps.length);
-            try {
-                // Tomcat5
-                setFieldValue(context, "filterMaps", results);
-            } catch (Exception e) {
-                setFieldValue(getFieldValue(context, "filterMaps"), "array", results);
+        // Tomcat 7+/8+ 的 ContextFilterMaps 有自己的锁；addBefore 会插到 insertPoint 而未必是首位，
+        // 这里持有同一把锁直接前插，既保证排在其他过滤器之前，又与 findFilterMaps 正确发布。
+        if (currentFilterMaps != null && currentFilterMaps.getClass().getName().endsWith("$ContextFilterMaps")) {
+            Object lock = getFieldValue(currentFilterMaps, "lock");
+            synchronized (lock) {
+                Object[] filterMaps = (Object[]) getFieldValue(currentFilterMaps, "array");
+                Object[] results = prependFilterMap(filterMaps, filterMap, filterMapClass);
+                setFieldValue(currentFilterMaps, "array", results);
+                try {
+                    int insertPoint = ((Number) getFieldValue(currentFilterMaps, "insertPoint")).intValue();
+                    setFieldValue(currentFilterMaps, "insertPoint", insertPoint + 1);
+                } catch (NoSuchFieldException ignored) {
+                }
+            }
+        } else {
+            synchronized (currentFilterMaps) {
+                Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
+                Object[] results = prependFilterMap(filterMaps, filterMap, filterMapClass);
+                try {
+                    // Tomcat5
+                    setFieldValue(context, "filterMaps", results);
+                } catch (Exception e) {
+                    setFieldValue(getFieldValue(context, "filterMaps"), "array", results);
+                }
             }
         }
+    }
+
+    private Object[] prependFilterMap(Object[] filterMaps, Object filterMap, Class<?> filterMapClass) {
+        Object[] results = (Object[]) Array.newInstance(filterMapClass, filterMaps.length + 1);
+        results[0] = filterMap;
+        System.arraycopy(filterMaps, 0, results, 1, filterMaps.length);
+        return results;
     }
 
     @Override
