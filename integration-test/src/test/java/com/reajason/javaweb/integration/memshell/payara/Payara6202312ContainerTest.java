@@ -30,6 +30,7 @@ public class Payara6202312ContainerTest extends AbstractContainerTest {
             .targetJdkVersion(Opcodes.V11)
             .waitStrategy(Wait.forLogMessage(".*JMXService.*", 1))
             .assertLogs(false)
+            .agentPersistReadyLog("JMXService")
             .agentPersist(true)
             .filelessAgent(true)
             .supportedShellTypes(List.of(

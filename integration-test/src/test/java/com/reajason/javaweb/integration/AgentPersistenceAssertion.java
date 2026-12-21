@@ -146,16 +146,27 @@ public final class AgentPersistenceAssertion {
     private static Container.ExecResult attachAgent(GenericContainer<?> container,
                                                      String containerAgentJar, String args) throws Exception {
         Container.ExecResult attach = null;
-        for (int attempt = 0; attempt < 3; attempt++) {
+        for (int attempt = 0; attempt < 5; attempt++) {
             String pid = container.execInContainer("bash", "/fetch_pid.sh").getStdout().trim();
             attach = attachAgentOnce(container, pid, containerAgentJar, args);
-            String stderr = attach.getStderr();
-            boolean missingProcess = stderr.contains("Process ") && stderr.contains(" not found");
-            if (attach.getExitCode() == 0 || !missingProcess) {
+            if (attach.getExitCode() == 0) {
                 return attach;
             }
-            if (attempt < 2) {
-                Thread.sleep(200);
+            String stderr = attach.getStderr();
+            boolean missingProcess = stderr.contains("Process ") && stderr.contains(" not found");
+            boolean transientSocket = stderr.contains("Could not connect to socket")
+                    || stderr.contains("Could not start attach mechanism")
+                    || stderr.contains("Failed to listen to attach socket");
+            if (!missingProcess && !transientSocket) {
+                return attach;
+            }
+            if (transientSocket) {
+                // 重启后旧 attach socket 可能残留；jattach 在 JVM attach listener 尚未就绪时也可能短暂失败。
+                container.execInContainer(
+                        "rm", "-f", "/tmp/.java_pid" + pid, "/tmp/.attach_pid" + pid);
+            }
+            if (attempt < 4) {
+                Thread.sleep(300L * (attempt + 1));
             }
         }
         return attach;
