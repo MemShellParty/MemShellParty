@@ -43,6 +43,7 @@ public class TomcatFilterInjector {
         } catch (Throwable throwable) {
             msg += "context error: " + getErrorMessage(throwable);
         }
+        boolean injected = false;
         if (contexts == null || contexts.isEmpty()) {
             msg += "context not found";
         } else {
@@ -52,12 +53,14 @@ public class TomcatFilterInjector {
                     Object shell = getShell(context);
                     inject(context, shell);
                     msg += "[" + getUrlPattern() + "] ready\n";
+                    injected = true;
                 } catch (Throwable e) {
                     msg += "failed " + getErrorMessage(e) + "\n";
                 }
             }
         }
-        ok = true;
+        // 一个 context 都没注入成功时不锁存，让后续请求触发重试
+        ok = injected;
         System.out.println(msg);
     }
 
@@ -69,37 +72,50 @@ public class TomcatFilterInjector {
         Set<Object> contexts = new HashSet<Object>();
         Set<Thread> threads = Thread.getAllStackTraces().keySet();
         for (Thread thread : threads) {
-            String threadName = thread.getName();
-            if (threadName.contains("ContainerBackgroundProcessor")) {
-                Map<?, ?> childrenMap = (Map<?, ?>) getFieldValue(getFieldValue(getFieldValue(thread, "target"), "this$0"), "children");
-                for (Object value : childrenMap.values()) {
-                    Map<?, ?> children = (Map<?, ?>) getFieldValue(value, "children");
-                    contexts.addAll(children.values());
-                }
-            } else if (threadName.contains("Poller") && !threadName.contains("ajp")) {
-                try {
-                    Object proto = getFieldValue(getFieldValue(getFieldValue(getFieldValue(thread, "target"), "this$0"), "handler"), "proto");
+            try {
+                String threadName = thread.getName();
+                if (threadName.contains("ContainerBackgroundProcessor")) {
+                    Map<?, ?> childrenMap = (Map<?, ?>) getFieldValue(getFieldValue(getThreadTarget(thread), "this$0"), "children");
+                    for (Object value : childrenMap.values()) {
+                        Map<?, ?> children = (Map<?, ?>) getFieldValue(value, "children");
+                        contexts.addAll(children.values());
+                    }
+                } else if (threadName.contains("Poller") && !threadName.contains("ajp")) {
+                    Object proto = getFieldValue(getFieldValue(getFieldValue(getThreadTarget(thread), "this$0"), "handler"), "proto");
                     Object engine = getFieldValue(getFieldValue(getFieldValue(getFieldValue(proto, "adapter"), "connector"), "service"), "engine");
                     Map<?, ?> childrenMap = (Map<?, ?>) getFieldValue(engine, "children");
                     for (Object value : childrenMap.values()) {
                         Map<?, ?> children = (Map<?, ?>) getFieldValue(value, "children");
                         contexts.addAll(children.values());
                     }
-                } catch (Exception ignored) {
-                }
-            } else if (thread.getContextClassLoader() != null) {
-                String name = thread.getContextClassLoader().getClass().getSimpleName();
-                if (name.matches(".+WebappClassLoader")) {
-                    Object resources = getFieldValue(thread.getContextClassLoader(), "resources");
-                    // need WebResourceRoot not DirContext
-                    if (resources != null && resources.getClass().getName().endsWith("Root")) {
-                        Object context = getFieldValue(resources, "context");
-                        contexts.add(context);
+                } else if (thread.getContextClassLoader() != null) {
+                    String name = thread.getContextClassLoader().getClass().getSimpleName();
+                    if (name.matches(".+WebappClassLoader")) {
+                        Object resources = getFieldValue(thread.getContextClassLoader(), "resources");
+                        // need WebResourceRoot not DirContext
+                        if (resources != null && resources.getClass().getName().endsWith("Root")) {
+                            Object context = getFieldValue(resources, "context");
+                            contexts.add(context);
+                        }
                     }
                 }
+            } catch (Throwable ignored) {
+                // JDK16+ 单个线程反射可能失败，跳过它继续找其它入口
             }
         }
         return contexts;
+    }
+
+    /**
+     * JDK 21 把 Thread.target 挪进了 FieldHolder.task：先按老字段名取，取不到再走 holder。
+     */
+    private Object getThreadTarget(Thread thread) throws Exception {
+        try {
+            return getFieldValue(thread, "target");
+        } catch (NoSuchFieldException e) {
+            Object holder = getFieldValue(thread, "holder");
+            return holder == null ? null : getFieldValue(holder, "task");
+        }
     }
 
     @SuppressWarnings("all")
@@ -146,34 +162,53 @@ public class TomcatFilterInjector {
 
     @SuppressWarnings("all")
     public void inject(Object context, Object shell) throws Exception {
-        if (invokeMethod(context, "findFilterDef", new Class[]{String.class}, new Object[]{getClassName()}) != null) {
-            return;
-        }
-        Object filterDef;
-        Object filterMap;
-        Class<?> filterMapClass;
+        Object filterDef = invokeMethod(context, "findFilterDef", new Class[]{String.class}, new Object[]{getClassName()});
         ClassLoader contextClassLoader = context.getClass().getClassLoader();
-        try {
-            // tomcat v8+
-            filterDef = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterDef").newInstance();
-            filterMapClass = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterMap");
-            filterMap = filterMapClass.newInstance();
-        } catch (Exception e2) {
-            // tomcat v5+
-            filterDef = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterDef").newInstance();
-            filterMapClass = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterMap");
-            filterMap = filterMapClass.newInstance();
+        if (filterDef == null) {
+            try {
+                // tomcat v8+
+                filterDef = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterDef").newInstance();
+            } catch (Exception e2) {
+                // tomcat v5+
+                filterDef = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterDef").newInstance();
+            }
+            invokeMethod(filterDef, "setFilterName", new Class[]{String.class}, new Object[]{getClassName()});
+            try {
+                invokeMethod(filterDef, "setFilterClass", new Class[]{String.class}, new Object[]{getClassName()});
+            } catch (Exception e) {
+                invokeMethod(filterDef, "setFilterClass", new Class[]{Class.class}, new Object[]{shell.getClass()});
+            }
+            invokeMethod(context, "addFilterDef", new Class[]{filterDef.getClass()}, new Object[]{filterDef});
         }
 
-        invokeMethod(filterDef, "setFilterName", new Class[]{String.class}, new Object[]{getClassName()});
-        try {
-            invokeMethod(filterDef, "setFilterClass", new Class[]{String.class}, new Object[]{getClassName()});
-        } catch (Exception e) {
-            invokeMethod(filterDef, "setFilterClass", new Class[]{Class.class}, new Object[]{shell.getClass()});
+        // 先构造并发布 FilterConfig，再发布 FilterMap，避免并发请求拿到映射却查不到 config
+        Map filterConfigs = (Map) getFieldValue(context, "filterConfigs");
+        if (!filterConfigs.containsKey(getClassName())) {
+            Constructor filterConfigConstructor = contextClassLoader.loadClass("org.apache.catalina.core.ApplicationFilterConfig").getDeclaredConstructors()[0];
+            filterConfigConstructor.setAccessible(true);
+            Object filterConfig = filterConfigConstructor.newInstance(context, filterDef);
+            filterConfigs.put(getClassName(), filterConfig);
         }
-        invokeMethod(context, "addFilterDef", new Class[]{filterDef.getClass()}, new Object[]{filterDef});
+
+        Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
+        if (filterMaps != null) {
+            for (Object existing : filterMaps) {
+                if (getClassName().equals(invokeMethod(existing, "getFilterName", null, null))) {
+                    return;
+                }
+            }
+        }
+
+        Class<?> filterMapClass;
+        try {
+            // tomcat v8+
+            filterMapClass = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterMap");
+        } catch (Exception e2) {
+            // tomcat v5+
+            filterMapClass = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterMap");
+        }
+        Object filterMap = filterMapClass.newInstance();
         invokeMethod(filterMap, "setFilterName", new Class[]{String.class}, new Object[]{getClassName()});
-        Constructor<?>[] constructors;
         try {
             invokeMethod(filterMap, "addURLPattern", new Class[]{String.class}, new Object[]{getUrlPattern()});
         } catch (Exception e) {
@@ -181,24 +216,30 @@ public class TomcatFilterInjector {
             invokeMethod(filterMap, "setURLPattern", new Class[]{String.class}, new Object[]{getUrlPattern()});
         }
 
-        // addFilterMapFirst
-        Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
-        Object[] results = (Object[]) Array.newInstance(filterMapClass, filterMaps.length + 1);
-        results[0] = filterMap;
-        System.arraycopy(filterMaps, 0, results, 1, filterMaps.length);
         try {
-            // Tomcat5
-            setFieldValue(context, "filterMaps", results);
-        } catch (Exception e) {
-            setFieldValue(getFieldValue(context, "filterMaps"), "array", results);
+            // Tomcat 7+/8+ 内部与 findFilterMaps 使用同一把锁，保证映射发布可见
+            invokeMethod(context, "addFilterMapBefore", new Class[]{filterMapClass}, new Object[]{filterMap});
+        } catch (NoSuchMethodException e) {
+            // Tomcat 5/6 没有 addFilterMapBefore，按原实现前插
+            addFilterMapFirst(context, filterMap, filterMapClass);
         }
+    }
 
-        Constructor filterConfigConstructor;
-        filterConfigConstructor = contextClassLoader.loadClass("org.apache.catalina.core.ApplicationFilterConfig").getDeclaredConstructors()[0];
-        filterConfigConstructor.setAccessible(true);
-        Object filterConfig = filterConfigConstructor.newInstance(context, filterDef);
-        Map filterConfigs = (Map) getFieldValue(context, "filterConfigs");
-        filterConfigs.put(getClassName(), filterConfig);
+    @SuppressWarnings("all")
+    private void addFilterMapFirst(Object context, Object filterMap, Class<?> filterMapClass) throws Exception {
+        Object currentFilterMaps = getFieldValue(context, "filterMaps");
+        synchronized (currentFilterMaps) {
+            Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
+            Object[] results = (Object[]) Array.newInstance(filterMapClass, filterMaps.length + 1);
+            results[0] = filterMap;
+            System.arraycopy(filterMaps, 0, results, 1, filterMaps.length);
+            try {
+                // Tomcat5
+                setFieldValue(context, "filterMaps", results);
+            } catch (Exception e) {
+                setFieldValue(getFieldValue(context, "filterMaps"), "array", results);
+            }
+        }
     }
 
     @Override

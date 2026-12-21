@@ -186,32 +186,52 @@ public class TomcatRawWsInjector {
 
     @SuppressWarnings("all")
     public void inject(Object context, Object shell) throws Exception {
-        if (invokeMethod(context, "findFilterDef", new Class[]{String.class}, new Object[]{getClassName()}) != null) {
-            return;
-        }
-        Object filterDef;
-        Object filterMap;
-        Class<?> filterMapClass;
+        Object filterDef = invokeMethod(context, "findFilterDef", new Class[]{String.class}, new Object[]{getClassName()});
         ClassLoader contextClassLoader = context.getClass().getClassLoader();
-        try {
-            // tomcat v8+
-            filterDef = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterDef").newInstance();
-            filterMapClass = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterMap");
-            filterMap = filterMapClass.newInstance();
-        } catch (Exception e2) {
-            // tomcat v5+
-            filterDef = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterDef").newInstance();
-            filterMapClass = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterMap");
-            filterMap = filterMapClass.newInstance();
+        if (filterDef == null) {
+            try {
+                // tomcat v8+
+                filterDef = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterDef").newInstance();
+            } catch (Exception e2) {
+                // tomcat v5+
+                filterDef = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterDef").newInstance();
+            }
+            invokeMethod(filterDef, "setFilterName", new Class[]{String.class}, new Object[]{getClassName()});
+            try {
+                invokeMethod(filterDef, "setFilterClass", new Class[]{String.class}, new Object[]{getClassName()});
+            } catch (Exception e) {
+                invokeMethod(filterDef, "setFilterClass", new Class[]{Class.class}, new Object[]{shell.getClass()});
+            }
+            invokeMethod(context, "addFilterDef", new Class[]{filterDef.getClass()}, new Object[]{filterDef});
         }
 
-        invokeMethod(filterDef, "setFilterName", new Class[]{String.class}, new Object[]{getClassName()});
-        try {
-            invokeMethod(filterDef, "setFilterClass", new Class[]{String.class}, new Object[]{getClassName()});
-        } catch (Exception e) {
-            invokeMethod(filterDef, "setFilterClass", new Class[]{Class.class}, new Object[]{shell.getClass()});
+        // 先构造并发布 FilterConfig，再发布 FilterMap，避免并发请求拿到映射却查不到 config
+        Map filterConfigs = (Map) getFieldValue(context, "filterConfigs");
+        if (!filterConfigs.containsKey(getClassName())) {
+            Constructor filterConfigConstructor = contextClassLoader.loadClass("org.apache.catalina.core.ApplicationFilterConfig").getDeclaredConstructors()[0];
+            filterConfigConstructor.setAccessible(true);
+            Object filterConfig = filterConfigConstructor.newInstance(context, filterDef);
+            filterConfigs.put(getClassName(), filterConfig);
         }
-        invokeMethod(context, "addFilterDef", new Class[]{filterDef.getClass()}, new Object[]{filterDef});
+
+        Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
+        if (filterMaps != null) {
+            for (Object existing : filterMaps) {
+                if (getClassName().equals(invokeMethod(existing, "getFilterName", null, null))) {
+                    return;
+                }
+            }
+        }
+
+        Class<?> filterMapClass;
+        try {
+            // tomcat v8+
+            filterMapClass = contextClassLoader.loadClass("org.apache.tomcat.util.descriptor.web.FilterMap");
+        } catch (Exception e2) {
+            // tomcat v5+
+            filterMapClass = contextClassLoader.loadClass("org.apache.catalina.deploy.FilterMap");
+        }
+        Object filterMap = filterMapClass.newInstance();
         invokeMethod(filterMap, "setFilterName", new Class[]{String.class}, new Object[]{getClassName()});
         boolean supportMultiplePatterns;
         try {
@@ -231,24 +251,30 @@ public class TomcatRawWsInjector {
             }
         }
 
-        // addFilterMapFirst
-        Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
-        Object[] results = (Object[]) Array.newInstance(filterMapClass, filterMaps.length + 1);
-        results[0] = filterMap;
-        System.arraycopy(filterMaps, 0, results, 1, filterMaps.length);
         try {
-            // Tomcat5
-            setFieldValue(context, "filterMaps", results);
-        } catch (Exception e) {
-            setFieldValue(getFieldValue(context, "filterMaps"), "array", results);
+            // Tomcat 7+/8+ 内部与 findFilterMaps 使用同一把锁，保证映射发布可见
+            invokeMethod(context, "addFilterMapBefore", new Class[]{filterMapClass}, new Object[]{filterMap});
+        } catch (NoSuchMethodException e) {
+            // Tomcat 5/6 没有 addFilterMapBefore，按原实现前插
+            addFilterMapFirst(context, filterMap, filterMapClass);
         }
+    }
 
-        Constructor filterConfigConstructor;
-        filterConfigConstructor = contextClassLoader.loadClass("org.apache.catalina.core.ApplicationFilterConfig").getDeclaredConstructors()[0];
-        filterConfigConstructor.setAccessible(true);
-        Object filterConfig = filterConfigConstructor.newInstance(context, filterDef);
-        Map filterConfigs = (Map) getFieldValue(context, "filterConfigs");
-        filterConfigs.put(getClassName(), filterConfig);
+    @SuppressWarnings("all")
+    private void addFilterMapFirst(Object context, Object filterMap, Class<?> filterMapClass) throws Exception {
+        Object currentFilterMaps = getFieldValue(context, "filterMaps");
+        synchronized (currentFilterMaps) {
+            Object[] filterMaps = (Object[]) invokeMethod(context, "findFilterMaps", null, null);
+            Object[] results = (Object[]) Array.newInstance(filterMapClass, filterMaps.length + 1);
+            results[0] = filterMap;
+            System.arraycopy(filterMaps, 0, results, 1, filterMaps.length);
+            try {
+                // Tomcat5
+                setFieldValue(context, "filterMaps", results);
+            } catch (Exception e) {
+                setFieldValue(getFieldValue(context, "filterMaps"), "array", results);
+            }
+        }
     }
 
     @Override
