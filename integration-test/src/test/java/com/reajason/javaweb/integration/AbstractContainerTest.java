@@ -217,10 +217,14 @@ public abstract class AbstractContainerTest {
             Assumptions.assumeTrue(false,
                     config.getImageName() + " has no JSR-356 WebSocket support");
         }
-        String url = getUrl();
-        String serverVersion = StringUtils.isNotBlank(config.getServerVersion()) ? config.getServerVersion() : null;
-        ShellAssertion.shellInjectIsOk(url, config.getServer(), serverVersion, shellType, shellTool,
-                config.getTargetJdkVersion(), packer, getContainer(), getPythonContainer(), config.getProxyTarget());
+        try {
+            String url = getUrl();
+            String serverVersion = StringUtils.isNotBlank(config.getServerVersion()) ? config.getServerVersion() : null;
+            ShellAssertion.shellInjectIsOk(url, config.getServer(), serverVersion, shellType, shellTool,
+                    config.getTargetJdkVersion(), packer, getContainer(), getPythonContainer(), config.getProxyTarget());
+        } catch (Throwable failure) {
+            throw withContainerLogs(failure, config.getImageName() + " " + shellType + " " + shellTool + " " + packer);
+        }
     }
 
     protected void runProbeInject(ContainerTestConfig config, String shellType) {
@@ -228,15 +232,53 @@ public abstract class AbstractContainerTest {
             Assumptions.assumeTrue(false,
                     config.getImageName() + " has no JSR-356 WebSocket support");
         }
-        String url = getUrl();
-        int probeTargetJdkVersion = config.getProbeTargetJdkVersion() == null
-                ? config.getTargetJdkVersion()
-                : config.getProbeTargetJdkVersion();
-        if (StringUtils.isNotBlank(config.getServerVersion())) {
-            ShellAssertion.testProbeInject(url, config.getServer(), config.getServerVersion(), shellType, probeTargetJdkVersion);
-        } else {
-            ShellAssertion.testProbeInject(url, config.getServer(), shellType, probeTargetJdkVersion);
+        try {
+            String url = getUrl();
+            int probeTargetJdkVersion = config.getProbeTargetJdkVersion() == null
+                    ? config.getTargetJdkVersion()
+                    : config.getProbeTargetJdkVersion();
+            if (StringUtils.isNotBlank(config.getServerVersion())) {
+                ShellAssertion.testProbeInject(url, config.getServer(), config.getServerVersion(), shellType, probeTargetJdkVersion);
+            } else {
+                ShellAssertion.testProbeInject(url, config.getServer(), shellType, probeTargetJdkVersion);
+            }
+        } catch (Throwable failure) {
+            throw withContainerLogs(failure, config.getImageName() + " probe " + shellType);
         }
+    }
+
+    protected AssertionError withContainerLogs(Throwable failure, String context) {
+        if (failure instanceof VirtualMachineError) {
+            throw (VirtualMachineError) failure;
+        }
+        if (failure.getClass().getName().contains("TestAbortedException")) {
+            if (failure instanceof RuntimeException) {
+                throw (RuntimeException) failure;
+            }
+            if (failure instanceof Error) {
+                throw (Error) failure;
+            }
+        }
+        StringBuilder message = new StringBuilder();
+        message.append(context).append(" failed: ").append(failure.getMessage());
+        GenericContainer<?> container = null;
+        try {
+            container = getContainer();
+        } catch (Throwable ignored) {
+        }
+        if (container != null) {
+            try {
+                String logs = container.getLogs();
+                int maxLength = 20000;
+                if (logs.length() > maxLength) {
+                    logs = "...(truncated)...\n" + logs.substring(logs.length() - maxLength);
+                }
+                message.append("\n---- container logs tail ----\n").append(logs);
+            } catch (Throwable ignored) {
+                message.append("\n---- container logs unavailable: ").append(ignored).append(" ----");
+            }
+        }
+        return new AssertionError(message.toString(), failure);
     }
 
     protected String getUrl() {

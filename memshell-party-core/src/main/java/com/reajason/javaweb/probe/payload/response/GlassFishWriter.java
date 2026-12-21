@@ -27,47 +27,134 @@ public class GlassFishWriter {
         if (ok) {
             return;
         }
+        boolean written = false;
         try {
             runEarly();
-            try {
-                // GlassFish3
-                Thread thread = Thread.currentThread();
-                Object request = invokeMethod(getFieldValue(getFieldValue(thread, "processorTask"), "request"), "getNote", new Class[]{Integer.TYPE}, new Object[]{1});
-                if (tryWriteRes(request)) {
-                    return;
+            for (int attempt = 0; attempt < 2 && !written; attempt++) {
+                if (writeToCurrentThreadRequest()) {
+                    written = true;
+                    break;
                 }
-            } catch (Exception x) {
-                // GlassFish4+
-                Set<Thread> threads = Thread.getAllStackTraces().keySet();
-                for (Thread thread : threads) {
-                    Object blocker = getThreadBlocker(thread);
-                    if (blocker == null || !blocker.getClass().getName().contains("Selector")) {
-                        continue;
-                    }
-                    Set<?> keys = (Set<?>) getFieldValue(getFieldValue(blocker, "this$0"), "keys");
-                    for (Object key : keys) {
-                        Object connection = getFieldValue(key, "attachment");
-                        if (!connection.getClass().getName().contains("Connection")) {
-                            continue;
-                        }
-                        Object attributes = getFieldValue(connection, "attributes");
-                        Object coyoteRequest = invokeMethod(attributes, "getAttribute", new Class[]{String.class}, new Object[]{"HttpServerFilter.Request"});
-                        if (coyoteRequest == null) {
-                            continue;
-                        }
-                        Object notesHolder = getFieldValue(getFieldValue(coyoteRequest, "request"), "notesHolder");
-                        Object request = invokeMethod(notesHolder, "getAttribute", new Class[]{String.class}, new Object[]{"org.apache.catalina.connector.Request"});
-                        if (tryWriteRes(request)) {
-                            return;
-                        }
+                if (scanSelectorRequests()) {
+                    written = true;
+                    break;
+                }
+                if (attempt == 0) {
+                    try {
+                        Thread.sleep(10L);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                        break;
                     }
                 }
             }
         } catch (Throwable e) {
             e.printStackTrace();
-        } finally {
+        }
+        if (written) {
             ok = true;
         }
+    }
+
+    private boolean writeToCurrentThreadRequest() {
+        try {
+            // GlassFish3
+            Object thread = Thread.currentThread();
+            Object processorTask = getFieldValue(thread, "processorTask");
+            if (processorTask == null) {
+                return false;
+            }
+            Object requestHolder = getFieldValue(processorTask, "request");
+            if (requestHolder == null) {
+                return false;
+            }
+            Object request = invokeMethod(requestHolder, "getNote",
+                    new Class[]{Integer.TYPE}, new Object[]{Integer.valueOf(1)});
+            return tryWriteRes(request);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean scanSelectorRequests() {
+        Set<Thread> threads;
+        try {
+            threads = Thread.getAllStackTraces().keySet();
+        } catch (Throwable ignored) {
+            return false;
+        }
+        for (Thread thread : threads) {
+            if (thread == null) {
+                continue;
+            }
+            try {
+                Object blocker = getThreadBlocker(thread);
+                if (blocker == null || !blocker.getClass().getName().contains("Selector")) {
+                    continue;
+                }
+                Object selectorRunner = getFieldValue(blocker, "this$0");
+                if (selectorRunner == null) {
+                    continue;
+                }
+                Object keysObject = getFieldValue(selectorRunner, "keys");
+                if (!(keysObject instanceof Set)) {
+                    continue;
+                }
+                Set<?> keys = (Set<?>) keysObject;
+                Object[] snapshot;
+                try {
+                    synchronized (keysObject) {
+                        snapshot = keys.toArray();
+                    }
+                } catch (Throwable ignored) {
+                    try {
+                        snapshot = keys.toArray();
+                    } catch (Throwable ignored2) {
+                        continue;
+                    }
+                }
+                for (Object key : snapshot) {
+                    if (key == null) {
+                        continue;
+                    }
+                    try {
+                        Object connection = getFieldValue(key, "attachment");
+                        if (connection == null
+                                || !connection.getClass().getName().contains("Connection")) {
+                            continue;
+                        }
+                        Object attributes = getFieldValue(connection, "attributes");
+                        if (attributes == null) {
+                            continue;
+                        }
+                        Object coyoteRequest = invokeMethod(attributes, "getAttribute",
+                                new Class[]{String.class}, new Object[]{"HttpServerFilter.Request"});
+                        if (coyoteRequest == null) {
+                            continue;
+                        }
+                        Object requestObject = getFieldValue(coyoteRequest, "request");
+                        if (requestObject == null) {
+                            continue;
+                        }
+                        Object notesHolder = getFieldValue(requestObject, "notesHolder");
+                        if (notesHolder == null) {
+                            continue;
+                        }
+                        Object request = invokeMethod(notesHolder, "getAttribute",
+                                new Class[]{String.class},
+                                new Object[]{"org.apache.catalina.connector.Request"});
+                        if (request != null && tryWriteRes(request)) {
+                            return true;
+                        }
+                    } catch (Throwable ignored) {
+                        // 单个 selector key/空闲连接异常不能中断其余连接的扫描
+                    }
+                }
+            } catch (Throwable ignored) {
+                // 单个 selector 线程反射失败不影响其余 selector 线程
+            }
+        }
+        return false;
     }
 
     private Object getThreadBlocker(Thread thread) {
@@ -83,27 +170,63 @@ public class GlassFishWriter {
         }
     }
 
+    private boolean isCommitted(Object response) {
+        try {
+            Object committed = invokeMethod(response, "isCommitted", null, null);
+            return Boolean.TRUE.equals(committed);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private boolean tryWriteRes(Object request) throws Exception {
+        if (request == null) {
+            return false;
+        }
         Object response = invokeMethod(request, "getResponse", null, null);
+        if (response == null || isCommitted(response)) {
+            return false;
+        }
         String data = getDataFromReq(request);
-        if (data != null && !data.isEmpty()) {
-            String result = preRan ? preResult : execute(data);
-            if (result != null) {
-                if (!writeHeader(response, result)) {
-                    try {
-                        OutputStream outputStream = (OutputStream) invokeMethod(response, "getOutputStream", null, null);
-                        outputStream.write(result.getBytes());
-                        outputStream.flush();
-                        outputStream.close();
-                    } catch (Throwable e) {
-                        PrintWriter writer = (PrintWriter) invokeMethod(response, "getWriter", null, null);
-                        writer.write(result);
-                        writer.flush();
-                        writer.close();
-                    }
-                }
-            }
+        if (data == null || data.isEmpty()) {
+            return false;
+        }
+        String result = preRan ? preResult : execute(data);
+        if (result == null) {
+            return false;
+        }
+        if (writeHeader(response, result)) {
             return true;
+        }
+        if (isCommitted(response)) {
+            return false;
+        }
+        try {
+            OutputStream outputStream = (OutputStream) invokeMethod(response, "getOutputStream", null, null);
+            if (outputStream != null) {
+                outputStream.write(result.getBytes());
+                outputStream.flush();
+                try {
+                    outputStream.close();
+                } catch (Throwable ignored) {
+                }
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // 已获取 Writer 时 getOutputStream 会失败，转而使用 Writer
+        }
+        try {
+            PrintWriter writer = (PrintWriter) invokeMethod(response, "getWriter", null, null);
+            if (writer != null) {
+                writer.write(result);
+                writer.flush();
+                try {
+                    writer.close();
+                } catch (Throwable ignored) {
+                }
+                return true;
+            }
+        } catch (Throwable ignored) {
         }
         return false;
     }

@@ -224,23 +224,49 @@ public abstract class AbstractProbeContainerTest {
     protected void testFilterFirstInject() {
         Assumptions.assumeTrue(getConfig().isSupportsFilterProbe(),
                 "Filter first inject test not supported for this server");
-        String url = getUrl();
-        ProbeTestConfig config = getConfig();
+        try {
+            String url = getUrl();
+            ProbeTestConfig config = getConfig();
 
-        String shellType = config.isJakarta() ? ShellType.JAKARTA_FILTER : ShellType.FILTER;
-        MemShellResult memShellResult = shellInjectIsOk(
-                url,
-                config.getServer(),
-                shellType,
-                ShellTool.Command,
-                getConfig().getTargetJdkVersion(),
-                Packers.BigInteger,
-                getContainer());
+            String shellType = config.isJakarta() ? ShellType.JAKARTA_FILTER : ShellType.FILTER;
+            MemShellResult memShellResult = shellInjectIsOk(
+                    url,
+                    config.getServer(),
+                    shellType,
+                    ShellTool.Command,
+                    getConfig().getTargetJdkVersion(),
+                    Packers.BigInteger,
+                    getContainer());
 
-        String data = VulTool.post(url + "/b64", FilterProbeFactory.getBase64ByServer(config.getServer()));
-        List<String> filter = ProbeAssertion.getFiltersForContext(data, "/app");
-        String filterName = ProbeAssertion.extractFilterName(filter.get(0));
-        assertEquals(filterName, memShellResult.getShellClassName());
+            String data = VulTool.post(url + "/b64", FilterProbeFactory.getBase64ByServer(config.getServer()));
+            List<String> filter = ProbeAssertion.getFiltersForContext(data, "/app");
+            String filterName = ProbeAssertion.extractFilterName(filter.get(0));
+            assertEquals(filterName, memShellResult.getShellClassName());
+        } catch (Throwable failure) {
+            throw withContainerLogs(failure, getConfig().getImageName() + " filter-first-inject");
+        }
+    }
+
+    private AssertionError withContainerLogs(Throwable failure, String context) {
+        if (failure instanceof VirtualMachineError) {
+            throw (VirtualMachineError) failure;
+        }
+        StringBuilder message = new StringBuilder();
+        message.append(context).append(" failed: ").append(failure.getMessage());
+        GenericContainer<?> container = getContainer();
+        if (container != null) {
+            try {
+                String logs = container.getLogs();
+                int maxLength = 20000;
+                if (logs.length() > maxLength) {
+                    logs = "...(truncated)...\n" + logs.substring(logs.length() - maxLength);
+                }
+                message.append("\n---- container logs tail ----\n").append(logs);
+            } catch (Throwable ignored) {
+                message.append("\n---- container logs unavailable: ").append(ignored).append(" ----");
+            }
+        }
+        return new AssertionError(message.toString(), failure);
     }
 
     @Test
