@@ -194,10 +194,6 @@ public class WebLogicFilterInjector {
             }
             int ownIndex = findFilterInfoIndex(filterPatternList, filterName);
             if (ownIndex < 0) {
-                registerFilter(filterManager, filterName);
-                ownIndex = findFilterInfoIndex(filterPatternList, filterName);
-            }
-            if (ownIndex < 0) {
                 throw new IllegalStateException("WebLogic filter mapping missing after registration: " + filterName);
             }
             if (ownIndex > 0) {
@@ -222,20 +218,48 @@ public class WebLogicFilterInjector {
             if (filterInfo == null) {
                 continue;
             }
-            String name = null;
-            try {
-                name = (String) invokeMethod(filterInfo, "getFilterName", null, null);
-            } catch (Throwable ignored) {
-                try {
-                    name = (String) getFieldValue(filterInfo, "filterName");
-                } catch (Throwable ignored2) {
-                }
-            }
-            if (filterName.equals(name)) {
+            if (filterName.equals(readFilterInfoName(filterInfo))) {
                 return i;
             }
         }
         return -1;
+    }
+
+    @SuppressWarnings("all")
+    private String readFilterInfoName(Object filterInfo) {
+        String name = null;
+        try {
+            name = (String) invokeMethod(filterInfo, "getFilterName", null, null);
+        } catch (Throwable ignored) {
+        }
+        if (name == null) {
+            try {
+                name = (String) getFieldValue(filterInfo, "filterName");
+            } catch (Throwable ignored) {
+            }
+        }
+        if (name == null) {
+            // WebLogic 10.3.6 动态注册的 FilterInfo 只把过滤器名放在 URLMapping 的值里
+            try {
+                Object map = getFieldValue(filterInfo, "map");
+                if (map != null) {
+                    Object values = invokeMethod(map, "values", null, null);
+                    if (values instanceof Object[]) {
+                        Object[] array = (Object[]) values;
+                        if (array.length > 0) {
+                            name = (String) array[0];
+                        }
+                    } else if (values instanceof java.util.Collection) {
+                        java.util.Collection<?> collection = (java.util.Collection<?>) values;
+                        if (!collection.isEmpty()) {
+                            name = (String) collection.iterator().next();
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return name;
     }
 
     @Override
