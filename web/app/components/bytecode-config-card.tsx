@@ -136,9 +136,10 @@ export function BytecodeOptions<T extends BytecodeConfigFormValues>({
                           ? values[extension.id]
                           : extension.defaultEnabled;
                       return (
-                        <div key={extension.id} className="flex items-center gap-2">
+                        <div key={extension.id} className="flex min-w-0 items-start gap-2">
                           <Checkbox
                             id={checkboxId}
+                            className="mt-0.5"
                             checked={checked}
                             onCheckedChange={(nextChecked) =>
                               controllerField.onChange({
@@ -147,12 +148,15 @@ export function BytecodeOptions<T extends BytecodeConfigFormValues>({
                               })
                             }
                           />
-                          <Label htmlFor={checkboxId} className="whitespace-nowrap">
+                          <Label
+                            htmlFor={checkboxId}
+                            className="min-w-0 flex-1 leading-normal wrap-break-word"
+                          >
                             {label}
                           </Label>
                           {extension.description && (
                             <Tooltip>
-                              <TooltipTrigger>
+                              <TooltipTrigger className="mt-0.5 shrink-0">
                                 <InfoIcon className="h-3.5 w-3.5 cursor-help text-muted-foreground" />
                               </TooltipTrigger>
                               <TooltipContent>
