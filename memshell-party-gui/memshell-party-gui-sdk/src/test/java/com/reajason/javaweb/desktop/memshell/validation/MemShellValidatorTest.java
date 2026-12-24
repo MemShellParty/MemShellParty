@@ -20,8 +20,8 @@ class MemShellValidatorTest {
         assertTrue(validator.needsUrlPattern("HandlerFunction"));
         assertTrue(validator.needsUrlPattern("WebSocket"));
         assertTrue(validator.needsUrlPattern("JakartaWebSocket"));
-        assertTrue(validator.needsUrlPattern("RawWebSocket"));
-        assertTrue(validator.needsUrlPattern("JakartaRawWebSocket"));
+        assertFalse(validator.needsUrlPattern("RawWebSocket"));
+        assertFalse(validator.needsUrlPattern("JakartaRawWebSocket"));
         assertFalse(validator.needsUrlPattern("AgentFilterChain"));
         assertFalse(validator.needsUrlPattern("Listener"));
         assertFalse(validator.needsUrlPattern("Filter"));
@@ -73,16 +73,16 @@ class MemShellValidatorTest {
     }
 
     @Test
-    void rawWebSocketRequiresSpecificUrl() {
+    void rawWebSocketUsesFilterUrlRules() {
         MemShellFormState s = baseValidState();
         s.setShellTool("Proxy");
         for (String shellType : new String[]{"RawWebSocket", "JakartaRawWebSocket"}) {
             s.setShellType(shellType);
             for (String urlPattern : new String[]{null, "", " ", "/", "/*"}) {
                 s.setUrlPattern(urlPattern);
-                assertFalse(validator.validate(s).isValid(), shellType + " accepted " + urlPattern);
+                assertTrue(validator.validate(s).isValid(), shellType + " rejected " + urlPattern);
             }
-            s.setUrlPattern("/ws/proxy");
+            s.setUrlPattern("/ws");
             assertTrue(validator.validate(s).isValid(), shellType);
         }
     }

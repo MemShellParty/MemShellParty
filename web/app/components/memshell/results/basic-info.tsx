@@ -114,6 +114,14 @@ export function BasicInfo({ generateResult }: Readonly<{ generateResult?: MemShe
                 text={(shellToolConfig as CommandShellToolConfig).paramName}
                 value={(shellToolConfig as CommandShellToolConfig).paramName}
               />
+              {generateResult.shellConfig.shellType.endsWith("RawWebSocket") && (
+                <CopyableField
+                  className="col-span-2"
+                  label={t("shellToolConfig.httpHeader")}
+                  text={`${(shellToolConfig as CommandShellToolConfig).headerName}: ${(shellToolConfig as CommandShellToolConfig).headerValue}`}
+                  value={`${(shellToolConfig as CommandShellToolConfig).headerName}: ${(shellToolConfig as CommandShellToolConfig).headerValue}`}
+                />
+              )}
             </Fragment>
           )}
           {generateResult?.shellConfig.shellTool === ShellToolType.Suo5 && (
@@ -151,7 +159,8 @@ export function BasicInfo({ generateResult }: Readonly<{ generateResult?: MemShe
             </>
           )}
           {generateResult?.shellConfig.shellTool === ShellToolType.Proxy &&
-            !generateResult.shellConfig.shellType.includes("WebSocket") && (
+            (!generateResult.shellConfig.shellType.includes("WebSocket") ||
+              generateResult.shellConfig.shellType.endsWith("RawWebSocket")) && (
               <CopyableField
                 className="col-span-2"
                 label={t("shellToolConfig.httpHeader")}

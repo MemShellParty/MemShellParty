@@ -47,7 +47,8 @@ class ToolConfigFactoryTest {
      */
     @Test
     void paramOrderFollowsFieldDeclarationOrder() {
-        assertEquals(Arrays.asList("paramName", "encryptor", "implementationClass", "template"),
+        assertEquals(Arrays.asList("paramName", "headerName", "headerValue",
+                        "encryptor", "implementationClass", "template"),
                 namesOf(ShellTool.Command));
         assertEquals(Arrays.asList("pass", "key", "headerName", "headerValue"),
                 namesOf(ShellTool.Godzilla));

@@ -4,6 +4,7 @@ import com.reajason.javaweb.memshell.MemShellResult;
 import com.reajason.javaweb.memshell.ShellTool;
 import com.reajason.javaweb.memshell.ShellType;
 import com.reajason.javaweb.memshell.config.ShellToolConfig;
+import com.reajason.javaweb.memshell.shelltool.proxy.ProxyConfig;
 import com.reajason.javaweb.packer.Packers;
 import com.reajason.javaweb.utils.tuple.Pair;
 import net.bytebuddy.jar.asm.Opcodes;
@@ -19,6 +20,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -34,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public final class RawWebSocketProxyNginxAssertion {
     private static final String PACKER = Packers.DefaultBase64;
+    private static final String HEADER_NAME = "User-Agent";
+    private static final String HEADER_VALUE = "raw-websocket-proxy";
     private static final byte[] ESTABLISHED = "HTTP/1.1 200 Connection Established\r\n\r\n"
             .getBytes(StandardCharsets.ISO_8859_1);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(15);
@@ -53,8 +57,10 @@ public final class RawWebSocketProxyNginxAssertion {
         String appUrl = baseUrl(compose, "app", 8080);
         Pair<String, String> urls = ShellAssertion.getUrls(
                 appUrl, ShellType.RAW_WEBSOCKET, ShellTool.Proxy, PACKER);
-        ShellToolConfig config = ShellAssertion.getShellToolConfig(
-                ShellType.RAW_WEBSOCKET, ShellTool.Proxy, PACKER);
+        ShellToolConfig config = ProxyConfig.builder()
+                .headerName(HEADER_NAME)
+                .headerValue(HEADER_VALUE)
+                .build();
         MemShellResult result = ShellAssertion.generate(urls.getRight(), server, serverVersion,
                 ShellType.RAW_WEBSOCKET, ShellTool.Proxy, Opcodes.V1_8, config, PACKER);
         ShellAssertion.packerResultAndInject(result, appUrl, ShellTool.Proxy,
@@ -123,7 +129,7 @@ public final class RawWebSocketProxyNginxAssertion {
         private ByteBuffer current;
 
         private ProxyClient(URI uri) {
-            super(uri);
+            super(uri, Collections.singletonMap(HEADER_NAME, HEADER_VALUE));
             setConnectionLostTimeout(0);
         }
 

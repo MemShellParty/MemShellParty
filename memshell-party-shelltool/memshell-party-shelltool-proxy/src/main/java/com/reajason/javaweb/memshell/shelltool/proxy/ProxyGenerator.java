@@ -22,9 +22,11 @@ public class ProxyGenerator extends ByteBuddyShellGenerator<ProxyConfig> {
         if (ProxyHttp.class.getName().equals(template)) {
             return withHeaders(redefineTemplate());
         }
-        if (ProxyWebSocket.class.getName().equals(template)
-                || ProxyRawWebSocket.class.getName().equals(template)) {
+        if (ProxyWebSocket.class.getName().equals(template)) {
             return redefineTemplate();
+        }
+        if (ProxyRawWebSocket.class.getName().equals(template)) {
+            return withHeaders(redefineTemplate());
         }
         try (DynamicType.Unloaded<ProxyHttp> unloaded = new ByteBuddy()
                 .redefine(ProxyHttp.class)

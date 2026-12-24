@@ -67,10 +67,12 @@ class ResultInfoServiceTest {
                 names(rowsOf("Command", "Tomcat", "Servlet", "/cmd")));
         assertEquals(Arrays.asList("加密器", "实现类"),
                 names(rowsOf("Command", "Tomcat", "WebSocket", null)));
+        assertEquals(Arrays.asList("请求头", "加密器", "实现类"),
+                names(rowsOf("Command", "Tomcat", "RawWebSocket", null)));
     }
 
     /**
-     * Proxy 的 HTTP/PHT 需要展示连接请求头，WebSocket 不使用该配置。
+     * Proxy 的 HTTP/PHT 与 RawWebSocket 需要展示连接请求头，普通 WebSocket 不使用该配置。
      */
     @Test
     void proxyRowsFollowTransport() {
@@ -78,6 +80,7 @@ class ResultInfoServiceTest {
         assertEquals(Arrays.asList("请求头"), names(rows));
         assertTrue(rows.get(0).getValue().contains(": "), rows.get(0).getValue());
         assertTrue(rowsOf("Proxy", "Tomcat", "WebSocket", null).isEmpty());
+        assertEquals(Arrays.asList("请求头"), names(rowsOf("Proxy", "Tomcat", "RawWebSocket", null)));
     }
 
     /**

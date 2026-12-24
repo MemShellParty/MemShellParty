@@ -2,6 +2,7 @@ package com.reajason.javaweb.memshell.generator.command;
 
 import com.reajason.javaweb.buddy.MethodCallReplaceVisitorWrapper;
 import com.reajason.javaweb.memshell.shelltool.command.CommandConfig;
+import com.reajason.javaweb.memshell.shelltool.command.CommandRawWebSocket;
 import com.reajason.javaweb.memshell.config.ShellConfig;
 import com.reajason.javaweb.memshell.generator.ByteBuddyShellGenerator;
 import com.reajason.javaweb.utils.ShellCommonUtil;
@@ -28,6 +29,11 @@ public class CommandGenerator extends ByteBuddyShellGenerator<CommandConfig> {
         DynamicType.Builder<?> builder = redefineTemplate()
                 .field(named("paramName"))
                 .value(shellToolConfig.getParamName());
+        if (CommandRawWebSocket.class.getName().equals(shellToolConfig.getShellTemplateClassName())) {
+            builder = builder
+                    .field(named("headerName")).value(shellToolConfig.getHeaderName())
+                    .field(named("headerValue")).value(shellToolConfig.getHeaderValue());
+        }
 
         if (CommandConfig.Encryptor.DOUBLE_BASE64.equals(shellToolConfig.getEncryptor())) {
             builder = builder

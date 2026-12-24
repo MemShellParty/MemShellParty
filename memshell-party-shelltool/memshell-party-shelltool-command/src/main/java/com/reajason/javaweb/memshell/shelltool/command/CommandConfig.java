@@ -1,7 +1,9 @@
 package com.reajason.javaweb.memshell.shelltool.command;
 
 import com.reajason.javaweb.memshell.config.ConfigField;
+import com.reajason.javaweb.memshell.config.HeaderAware;
 import com.reajason.javaweb.memshell.config.ShellToolConfig;
+import com.reajason.javaweb.utils.CommonUtil;
 import com.reajason.javaweb.utils.NameSampler;
 import com.reajason.javaweb.utils.StringUtils;
 import lombok.Builder;
@@ -16,7 +18,7 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @SuperBuilder
 @ToString
-public class CommandConfig extends ShellToolConfig {
+public class CommandConfig extends ShellToolConfig implements HeaderAware {
 
     /**
      * 接收参数的请求头或请求参数名称
@@ -24,6 +26,20 @@ public class CommandConfig extends ShellToolConfig {
     @ConfigField
     @Builder.Default
     private String paramName = NameSampler.sampleWord();
+
+    /**
+     * RawWebSocket 握手请求头名称
+     */
+    @ConfigField
+    @Builder.Default
+    private String headerName = "User-Agent";
+
+    /**
+     * RawWebSocket 握手请求头值
+     */
+    @ConfigField
+    @Builder.Default
+    private String headerValue = CommonUtil.getRandomString(8);
 
     /**
      * 加密器
@@ -51,6 +67,22 @@ public class CommandConfig extends ShellToolConfig {
             if (StringUtils.isNotBlank(paramName)) {
                 paramName$value = paramName;
                 paramName$set = true;
+            }
+            return self();
+        }
+
+        public B headerName(final String headerName) {
+            if (StringUtils.isNotBlank(headerName)) {
+                this.headerName$value = headerName;
+                headerName$set = true;
+            }
+            return self();
+        }
+
+        public B headerValue(final String headerValue) {
+            if (StringUtils.isNotBlank(headerValue)) {
+                this.headerValue$value = headerValue;
+                headerValue$set = true;
             }
             return self();
         }

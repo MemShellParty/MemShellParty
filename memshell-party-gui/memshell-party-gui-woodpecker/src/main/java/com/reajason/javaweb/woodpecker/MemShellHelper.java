@@ -54,7 +54,7 @@ public class MemShellHelper implements IHelper {
         args.add(Args.arg(pluginHelper, "targetJdkVersion", "",
                 "目标 JRE 版本 50/52/53/55/61/65，留空自动（自动取 server 声明的最低版本）"));
         args.add(Args.arg(pluginHelper, "urlPattern", "",
-                "挂载路径，留空默认 /*；Servlet/Handler/WebSocket 等类型必须给具体路径"));
+                "挂载路径，留空默认 /*；Servlet/Handler/WebSocket（不含 RawWebSocket）等类型必须给具体路径"));
         args.add(Args.arg(pluginHelper, "shellClassName", "",
                 "内存马类名，留空随机（LambdaSuffix 会追加后缀）"));
         args.add(Args.arg(pluginHelper, "injectorClassName", "",

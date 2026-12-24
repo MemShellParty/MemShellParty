@@ -49,9 +49,7 @@ class AllPairsGenerationTest {
                                 .serverVersion(serverVersionFor(serverName, shellType))
                                 .build();
                         MemShellResult result = memShellGenerator.generate(shellConfig,
-                                InjectorConfig.builder()
-                                        .urlPattern(shellType.endsWith(ShellType.RAW_WEBSOCKET) ? "/raw-ws" : "/*")
-                                        .build(), Collections.emptyMap());
+                                InjectorConfig.builder().build(), Collections.emptyMap());
                         assertTrue(result.getShellBytes().length > 0);
                         assertTrue(result.getInjectorBytes().length > 0);
                     } catch (Throwable e) {

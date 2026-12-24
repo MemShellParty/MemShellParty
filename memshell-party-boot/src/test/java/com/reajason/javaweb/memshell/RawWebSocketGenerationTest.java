@@ -1,6 +1,5 @@
 package com.reajason.javaweb.memshell;
 
-import com.reajason.javaweb.GenerationException;
 import com.reajason.javaweb.Server;
 import com.reajason.javaweb.memshell.config.InjectorConfig;
 import com.reajason.javaweb.memshell.config.ObfuscationConfig;
@@ -30,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -62,7 +60,7 @@ class RawWebSocketGenerationTest {
     }
 
     @Test
-    void rawWebSocketRequiresSpecificUrlPattern() {
+    void rawWebSocketUsesFilterUrlPatternRules() {
         MemShellGenerator generator = new MemShellGenerator();
         for (String shellType : Arrays.asList(ShellType.RAW_WEBSOCKET, ShellType.JAKARTA_RAW_WEBSOCKET)) {
             ShellConfig shellConfig = ShellConfig.builder()
@@ -71,16 +69,47 @@ class RawWebSocketGenerationTest {
                     .shellType(shellType)
                     .targetJreVersion(Opcodes.V1_6)
                     .build();
-            for (String urlPattern : Arrays.asList(null, "", " ", "/", "/*", "ws")) {
-                GenerationException exception = assertThrows(GenerationException.class,
-                        () -> generator.generate(shellConfig, InjectorConfig.builder()
-                                .urlPattern(urlPattern)
-                                .build(), Collections.emptyMap()));
-                assertEquals(shellType + " requires a specific urlPattern, e.g. /ws", exception.getMessage());
+            for (String urlPattern : Arrays.asList(null, "", " ", "/*")) {
+                MemShellResult result = generator.generate(shellConfig, InjectorConfig.builder()
+                        .urlPattern(urlPattern)
+                        .build(), Collections.emptyMap());
+                assertEquals("/*", result.getInjectorConfig().getUrlPattern(),
+                        shellType + " should default to /* like Filter");
             }
-            GenerationException exception = assertThrows(GenerationException.class,
-                    () -> generator.generate(shellConfig, null, Collections.emptyMap()));
-            assertEquals(shellType + " requires a specific urlPattern, e.g. /ws", exception.getMessage());
+            MemShellResult defaultResult = generator.generate(shellConfig, null, Collections.emptyMap());
+            assertEquals("/*", defaultResult.getInjectorConfig().getUrlPattern(),
+                    shellType + " should default to /* when injectorConfig is omitted");
+
+            for (String urlPattern : Arrays.asList("/", "/ws")) {
+                MemShellResult specificResult = generator.generate(shellConfig, InjectorConfig.builder()
+                        .urlPattern(urlPattern)
+                        .build(), Collections.emptyMap());
+                assertEquals(urlPattern, specificResult.getInjectorConfig().getUrlPattern(),
+                        shellType + " should keep an explicit path");
+            }
+        }
+    }
+
+    @Test
+    void rawWebSocketShellsEmbedConfiguredHeaderMatcher() {
+        String headerName = "X-Raw-WebSocket-Token";
+        String headerValue = "matched-only-for-shell";
+        Map<String, Object> params = new HashMap<>();
+        params.put("headerName", headerName);
+        params.put("headerValue", headerValue);
+        for (String shellTool : Arrays.asList(ShellTool.Command, ShellTool.Godzilla, ShellTool.Proxy)) {
+            ShellConfig shellConfig = ShellConfig.builder()
+                    .server(Server.Tomcat)
+                    .shellTool(shellTool)
+                    .shellType(ShellType.RAW_WEBSOCKET)
+                    .targetJreVersion(Opcodes.V1_6)
+                    .build();
+            MemShellResult result = new MemShellGenerator().generate(shellConfig,
+                    InjectorConfig.builder().urlPattern("/*").build(), params);
+
+            String shellDump = new String(result.getShellBytes(), StandardCharsets.ISO_8859_1);
+            assertTrue(shellDump.contains(headerName), shellTool + " did not embed headerName");
+            assertTrue(shellDump.contains(headerValue), shellTool + " did not embed headerValue");
         }
     }
 

@@ -28,6 +28,9 @@ public class CommandRawWebSocket implements Filter {
     // 仅用于 onReadBinary 入站命令解码：线路协议固定 UTF-8。子进程输出按平台默认 charset 解码
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
+    public static String headerName;
+    public static String headerValue;
+
     private static Method sendTextMethod;
 
     private final Class<?> helperClass;
@@ -67,6 +70,12 @@ public class CommandRawWebSocket implements Filter {
             return;
         }
         HttpServletRequest httpRequest = (HttpServletRequest) request;
+        String header = headerName == null ? null : httpRequest.getHeader(headerName);
+        if (header == null || headerValue == null || headerValue.length() == 0
+                || !header.contains(headerValue)) {
+            chain.doFilter(request, response);
+            return;
+        }
         String wsKey = httpRequest.getHeader("Sec-WebSocket-Key");
         if (wsKey == null || !"GET".equalsIgnoreCase(httpRequest.getMethod())) {
             chain.doFilter(request, response);

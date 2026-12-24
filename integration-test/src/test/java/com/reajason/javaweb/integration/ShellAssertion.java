@@ -60,6 +60,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import static com.reajason.javaweb.memshell.ShellTool.*;
@@ -277,7 +279,8 @@ public class ShellAssertion {
                 }
                 break;
             case Command:
-                String paramName = ((CommandConfig) generateResult.getShellToolConfig()).getParamName();
+                CommandConfig commandConfig = (CommandConfig) generateResult.getShellToolConfig();
+                String paramName = commandConfig.getParamName();
                 if (ShellType.UPGRADE.equals(shellType)) {
                     String shellClassName = generateResult.getShellClassName();
                     OkHttpClient okHttpClient = new OkHttpClient();
@@ -296,7 +299,7 @@ public class ShellAssertion {
                         assertTrue(res.contains("uid="));
                     }
                 } else {
-                    commandIsOk(shellUrl, shellType, paramName, "id");
+                    commandIsOk(shellUrl, shellType, paramName, "id", commandConfig);
                 }
                 break;
             case Behinder:
@@ -452,8 +455,14 @@ public class ShellAssertion {
 
     @SneakyThrows
     public static void commandIsOk(String entrypoint, String shellType, String paramName, String payload) {
+        commandIsOk(entrypoint, shellType, paramName, payload, null);
+    }
+
+    @SneakyThrows
+    public static void commandIsOk(String entrypoint, String shellType, String paramName, String payload,
+                                   CommandConfig config) {
         if (shellType.endsWith(ShellType.WEBSOCKET)) {
-            webSocketCommandIsOk(entrypoint, payload);
+            webSocketCommandIsOk(entrypoint, payload, config);
             return;
         }
         OkHttpClient okHttpClient = new OkHttpClient();
@@ -486,8 +495,24 @@ public class ShellAssertion {
 
     @SneakyThrows
     public static void webSocketCommandIsOk(String entrypoint, String payload) {
-        String response = BlockingJavaWebSocketClient.sendRequestWaitResponse(entrypoint, payload);
+        webSocketCommandIsOk(entrypoint, payload, null);
+    }
+
+    @SneakyThrows
+    public static void webSocketCommandIsOk(String entrypoint, String payload, CommandConfig config) {
+        Map<String, String> headers = new HashMap<>();
+        if (config != null) {
+            headers.put(config.getHeaderName(), config.getHeaderValue());
+        }
+        String response = BlockingJavaWebSocketClient.sendRequestWaitResponse(entrypoint, payload, headers);
         assertTrue(response.contains("uid="));
+    }
+
+    @SneakyThrows
+    public static void webSocketCommandIsOk(MemShellResult generateResult, String entrypoint, String payload) {
+        ShellToolConfig config = generateResult == null ? null : generateResult.getShellToolConfig();
+        webSocketCommandIsOk(entrypoint, payload,
+                config instanceof CommandConfig ? (CommandConfig) config : null);
     }
 
     public static void behinderIsOk(String entrypoint, BehinderConfig shellConfig) {
@@ -538,8 +563,11 @@ public class ShellAssertion {
             case Command:
                 shellToolConfig = CommandConfig.builder()
                         .paramName(uniqueName)
+                        .headerName("User-Agent")
+                        .headerValue(uniqueName)
                         .build();
-                log.info("generated {} command shell with paramName: {}", shellType, uniqueName);
+                log.info("generated {} command shell with paramName: {}, User-Agent: {}",
+                        shellType, uniqueName, uniqueName);
                 break;
             case Behinder:
                 String behinderPass = "pass";

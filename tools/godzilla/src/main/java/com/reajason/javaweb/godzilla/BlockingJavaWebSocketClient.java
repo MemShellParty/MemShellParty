@@ -126,6 +126,13 @@ public class BlockingJavaWebSocketClient extends WebSocketClient {
     }
 
     @SneakyThrows
+    public static String sendRequestWaitResponse(String entrypoint, String message, Map<String, String> httpHeaders) {
+        BlockingJavaWebSocketClient blockingJavaWebSocketClient =
+                new BlockingJavaWebSocketClient(URI.create(entrypoint), httpHeaders);
+        return blockingJavaWebSocketClient.sendRequest(message);
+    }
+
+    @SneakyThrows
     public static byte[] sendRequestWaitResponse(String entrypoint, ByteBuffer message) {
         BlockingJavaWebSocketClient blockingJavaWebSocketClient = new BlockingJavaWebSocketClient(URI.create(entrypoint));
         return blockingJavaWebSocketClient.sendRequest(message);

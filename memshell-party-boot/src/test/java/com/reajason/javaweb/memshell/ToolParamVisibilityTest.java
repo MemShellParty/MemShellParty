@@ -24,14 +24,24 @@ class ToolParamVisibilityTest {
         assertTrue(visible(ShellTool.Command, "paramName", "Tomcat", "Servlet"));
         assertFalse(visible(ShellTool.Command, "paramName", "Tomcat", "WebSocket"));
         assertFalse(visible(ShellTool.Command, "paramName", "Tomcat", "JakartaWebSocket"));
+        assertFalse(visible(ShellTool.Command, "paramName", "Tomcat", "RawWebSocket"));
     }
 
     @Test
-    void proxyHeadersOnlyApplyToHttpPht() {
+    void commandHeadersOnlyApplyToRawWebSocket() {
+        assertTrue(visible(ShellTool.Command, "headerName", "Tomcat", "RawWebSocket"));
+        assertTrue(visible(ShellTool.Command, "headerValue", "Tomcat", "JakartaRawWebSocket"));
+        assertFalse(visible(ShellTool.Command, "headerName", "Tomcat", "WebSocket"));
+        assertFalse(visible(ShellTool.Command, "headerValue", "Tomcat", "Servlet"));
+    }
+
+    @Test
+    void proxyHeadersApplyToHttpPhtAndRawWebSocket() {
         assertTrue(visible(ShellTool.Proxy, "headerName", "Tomcat", "Filter"));
         assertTrue(visible(ShellTool.Proxy, "headerValue", "SpringWebFlux", "NettyHandler"));
         assertFalse(visible(ShellTool.Proxy, "headerName", "Tomcat", "WebSocket"));
-        assertFalse(visible(ShellTool.Proxy, "headerValue", "Tomcat", "RawWebSocket"));
+        assertTrue(visible(ShellTool.Proxy, "headerValue", "Tomcat", "RawWebSocket"));
+        assertTrue(visible(ShellTool.Proxy, "headerName", "Tomcat", "JakartaRawWebSocket"));
     }
 
     /**
@@ -56,6 +66,10 @@ class ToolParamVisibilityTest {
     void rulesReferToRealParams() {
         assertTrue(paramNamesOf(ShellTool.Command).contains("paramName"),
                 "Command 应当有 paramName，否则规则形同虚设");
+        assertTrue(paramNamesOf(ShellTool.Command).contains("headerName"),
+                "Command 应当有 headerName，否则 RawWebSocket 规则形同虚设");
+        assertTrue(paramNamesOf(ShellTool.Proxy).contains("headerValue"),
+                "Proxy 应当有 headerValue，否则规则形同虚设");
     }
 
     /**
@@ -72,7 +86,7 @@ class ToolParamVisibilityTest {
                 known.addAll(server.getSupportedShellTypes(tool));
             }
         }
-        for (String shellType : new String[]{ShellType.WEBSOCKET}) {
+        for (String shellType : new String[]{ShellType.WEBSOCKET, ShellType.RAW_WEBSOCKET}) {
             assertTrue(known.contains(shellType),
                     "规则里用到的挂载类型 " + shellType + " 并不存在，可用：" + known);
         }

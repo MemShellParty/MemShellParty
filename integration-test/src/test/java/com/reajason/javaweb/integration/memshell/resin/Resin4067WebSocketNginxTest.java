@@ -68,8 +68,7 @@ public class Resin4067WebSocketNginxTest {
         MemShellResult generateResult = ShellAssertion.generate(urlPattern, server, "Unknown", shellType,
                 shellTool, targetJdkVersion, shellToolConfig, packer);
         ShellAssertion.packerResultAndInject(generateResult, url, shellTool, shellType, packer, null);
-        String response = BlockingJavaWebSocketClient.sendRequestWaitResponse(shellUrl, "id");
-        assertTrue(response.contains("uid="));
+        ShellAssertion.webSocketCommandIsOk(generateResult, shellUrl, "id");
     }
 
     @Test
@@ -90,7 +89,9 @@ public class Resin4067WebSocketNginxTest {
         GodzillaConfig godzillaConfig = (GodzillaConfig) generateResult.getShellToolConfig();
         try (GodzillaManager godzillaManager = GodzillaManager.builder()
                 .entrypoint(shellUrl).pass(godzillaConfig.getPass())
-                .key(godzillaConfig.getKey()).build()) {
+                .key(godzillaConfig.getKey())
+                .header(godzillaConfig.getHeaderName(), godzillaConfig.getHeaderValue())
+                .build()) {
             assertTrue(godzillaManager.start());
             assertTrue(godzillaManager.test());
         } catch (IOException e) {

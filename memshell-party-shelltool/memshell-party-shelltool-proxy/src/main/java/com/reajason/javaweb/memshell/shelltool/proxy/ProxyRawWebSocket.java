@@ -28,6 +28,9 @@ public class ProxyRawWebSocket implements Filter {
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
+    public static String headerName;
+    public static String headerValue;
+
     private static Method sendBinaryMethod;
     private static Method getAttributeMethod;
     private static Method setAttributeMethod;
@@ -75,6 +78,12 @@ public class ProxyRawWebSocket implements Filter {
             return;
         }
         HttpServletRequest httpRequest = (HttpServletRequest) request;
+        String header = headerName == null ? null : httpRequest.getHeader(headerName);
+        if (header == null || headerValue == null || headerValue.length() == 0
+                || !header.contains(headerValue)) {
+            chain.doFilter(request, response);
+            return;
+        }
         String wsKey = httpRequest.getHeader("Sec-WebSocket-Key");
         if (wsKey == null || !"GET".equalsIgnoreCase(httpRequest.getMethod())) {
             chain.doFilter(request, response);
