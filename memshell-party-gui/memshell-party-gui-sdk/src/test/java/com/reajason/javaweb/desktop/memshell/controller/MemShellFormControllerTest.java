@@ -240,6 +240,12 @@ class MemShellFormControllerTest {
 
         c.setShellType("WebSocket");
         assertFalse(c.isToolParamVisible("paramName"));
+        assertFalse(c.isToolParamVisible("headerName"));
+
+        c.setShellType("RawWebSocket");
+        assertFalse(c.isToolParamVisible("paramName"));
+        assertTrue(c.isToolParamVisible("headerName"));
+        assertTrue(c.isToolParamVisible("headerValue"));
     }
 
     @Test

@@ -6,7 +6,8 @@ package com.reajason.javaweb.memshell;
  * 「无意义」的参数不应在表单里出现（web 端保留挂载、桌面端隐藏），否则用户填了也不会生效：
  * <ul>
  *   <li>{@code Command.paramName} —— WebSocket 走请求头传参，用不上。</li>
- *   <li>{@code Proxy.headerName/headerValue} —— 仅 HTTP/PHT 用于隔离流量。</li>
+ *   <li>{@code Command.headerName/headerValue} —— 仅 RawWebSocket 握手用于隔离流量。</li>
+ *   <li>{@code Proxy.headerName/headerValue} —— HTTP/PHT 和 RawWebSocket 用于隔离流量。</li>
  * </ul>
  * 规则与工具 config 类上的注释同源，插件工具没有声明即视为所有参数都适用。
  *
@@ -28,13 +29,20 @@ public final class ToolParamVisibility {
         if (ShellTool.Command.equals(tool) && "paramName".equals(param)) {
             return !isWebSocket(shellType);
         }
+        if (ShellTool.Command.equals(tool) && ("headerName".equals(param) || "headerValue".equals(param))) {
+            return isRawWebSocket(shellType);
+        }
         if (ShellTool.Proxy.equals(tool) && ("headerName".equals(param) || "headerValue".equals(param))) {
-            return !isWebSocket(shellType);
+            return !isWebSocket(shellType) || isRawWebSocket(shellType);
         }
         return true;
     }
 
     private static boolean isWebSocket(String shellType) {
         return shellType != null && shellType.contains(ShellType.WEBSOCKET);
+    }
+
+    private static boolean isRawWebSocket(String shellType) {
+        return shellType != null && shellType.endsWith("RawWebSocket");
     }
 }

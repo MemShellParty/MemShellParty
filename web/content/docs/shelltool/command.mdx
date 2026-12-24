@@ -46,6 +46,8 @@ Connected (press CTRL+C to quit)
 
 WebSocket/JakartaWebSocket 通过容器的 JSR-356 实现注册 Endpoint，需要直连容器使用。Nginx 或 CDN 会剥离
 `Upgrade` 头，这种场景请选择 RawWebSocket/JakartaRawWebSocket。
+RawWebSocket 在握手时会校验生成结果中的 `headerName` / `headerValue`，连接客户端需要携带对应请求头；
+未携带或值不匹配的 WebSocket 握手会继续交给应用自身的 Filter 链。
 
 </Step>
 </Steps>

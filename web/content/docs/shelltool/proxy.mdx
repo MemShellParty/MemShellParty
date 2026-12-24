@@ -85,3 +85,5 @@ https://github.com/go-gost/gost
 
 WebSocket/JakartaWebSocket 通过容器的 JSR-356 实现注册 Endpoint，需要直连容器使用。Nginx 或 CDN 会剥离
 `Upgrade` 头，这种场景请选择 RawWebSocket/JakartaRawWebSocket。
+RawWebSocket 的握手请求还需要携带生成结果中的 `headerName` / `headerValue`，这样在默认 `/*` 映射下也不会
+接管未命中的业务 WebSocket。

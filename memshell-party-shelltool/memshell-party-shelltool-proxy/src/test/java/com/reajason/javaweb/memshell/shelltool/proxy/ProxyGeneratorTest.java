@@ -6,6 +6,8 @@ import com.reajason.javaweb.memshell.config.InjectorConfig;
 import com.reajason.javaweb.memshell.config.ShellConfig;
 import com.reajason.javaweb.memshell.server.jetty.Jetty;
 import com.reajason.javaweb.utils.Base64Utils;
+import com.reajason.javaweb.utils.ClassDefiner;
+import com.reajason.javaweb.utils.ClassUtils;
 import com.reajason.javaweb.utils.CommonUtil;
 import net.bytebuddy.jar.asm.ClassReader;
 import net.bytebuddy.jar.asm.ClassVisitor;
@@ -54,6 +56,26 @@ class ProxyGeneratorTest {
                 .build(), config).getBytes();
 
         assertEquals("java/lang/Object", new ClassReader(shellBytes).getSuperName());
+    }
+
+    @Test
+    void rawWebSocketInjectsHeaderMatcher() throws Exception {
+        ProxyConfig config = ProxyConfig.builder()
+                .shellTemplateClassName(ProxyRawWebSocket.class.getName())
+                .shellClassName("org.apache.utils.GeneratedProxyRawWebSocket")
+                .headerName("X-Token")
+                .headerValue("secret-token")
+                .build();
+        byte[] shellBytes = new ProxyGenerator(ShellConfig.builder()
+                .server(Server.Tomcat)
+                .shellType(ShellType.RAW_WEBSOCKET)
+                .build(), config).getBytes();
+
+        Class<?> loaded = ClassDefiner.defineClass(shellBytes);
+        Object shell = loaded.getDeclaredConstructor().newInstance();
+
+        assertEquals("X-Token", ClassUtils.getFieldValue(shell, "headerName"));
+        assertEquals("secret-token", ClassUtils.getFieldValue(shell, "headerValue"));
     }
 
     @ParameterizedTest

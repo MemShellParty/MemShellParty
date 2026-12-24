@@ -53,8 +53,8 @@ const urlPatternIsNeeded = (shellType: string) => {
     shellType.endsWith("ControllerHandler") ||
     shellType === "HandlerMethod" ||
     shellType === "HandlerFunction" ||
-    // RawWebSocket 也不能用 /*：否则会接管映射范围内的业务 WebSocket 握手
-    shellType.endsWith("WebSocket")
+    // RawWebSocket 依附 Filter 注入，URL 规则与 Filter 一致，默认 /* 合法
+    (shellType.endsWith("WebSocket") && !shellType.endsWith("RawWebSocket"))
   );
 };
 

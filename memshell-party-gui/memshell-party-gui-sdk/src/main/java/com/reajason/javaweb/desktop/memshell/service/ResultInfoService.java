@@ -67,9 +67,6 @@ public final class ResultInfoService {
         String server = shellConfig == null ? null : shellConfig.getServer();
         String shellType = shellConfig == null ? null : shellConfig.getShellType();
 
-        // 请求头名/值合成一行，读到名时把值一起取走，值本身不再单独成行
-        String headerName = null;
-        String headerValue = null;
         for (Field field : configFields(toolConfig.getClass())) {
             String name = field.getName();
             if (!ToolParamVisibility.isVisible(shellTool, name, server, shellType)) {
@@ -80,8 +77,12 @@ public final class ResultInfoService {
                 if (ShellTool.Godzilla.equals(shellTool) || ShellTool.GodzillaSession.equals(shellTool)) {
                     rows.add(new InfoRow("加密器", deriveGodzillaEncryptor(shellType)));
                 }
-                headerName = stringValue(toolConfig, name);
-                headerValue = stringValue(toolConfig, "headerValue");
+                // 请求头名/值合成一行，读到名时把值一起取走，值本身不再单独成行
+                String headerName = stringValue(toolConfig, name);
+                if (headerName != null) {
+                    String headerValue = stringValue(toolConfig, "headerValue");
+                    rows.add(new InfoRow("请求头", headerName + ": " + (headerValue == null ? "" : headerValue)));
+                }
                 continue;
             }
             if ("headerValue".equals(name)) {
@@ -93,9 +94,6 @@ public final class ResultInfoService {
                 continue;
             }
             rows.add(new InfoRow(ToolParamLabels.of(name, labelOf(field)), value));
-        }
-        if (headerName != null) {
-            rows.add(new InfoRow("请求头", headerName + ": " + (headerValue == null ? "" : headerValue)));
         }
         return rows;
     }

@@ -34,6 +34,9 @@ Nginx 或 CDN 默认不会转发逐跳头部 `Upgrade` 和 `Connection`，直连
 RawWebSocket 不经过容器的 WebSocket 实现，而是由 helper 反射拿到当前 Connector 的底层连接后自己写 101
 响应、跑帧循环。shell 只认 `GET` + `Sec-WebSocket-Key`，不依赖可能被 Nginx/CDN 剥离的 `Upgrade`
 与 `Connection`，因此同一份马既能直连也能放在反向代理后面使用。
+RawWebSocket 依附 Filter 注入，URL Pattern 规则与 Filter 一致，默认 `/*` 也合法：普通 HTTP 请求会直接放行，
+映射范围内的 WebSocket 握手只有同时命中 `headerName` / `headerValue` 时才由 RawWebSocket 接管，其余请求继续
+走 Filter 链，不会抢占业务 WebSocket。生产环境仍建议尽量填写更窄的具体路径，并保持随机请求头值。
 helper 会按 coyote buffer 的实际类型自动选择后端，不需要事先知道 Tomcat 版本或 Connector：
 
 - Tomcat 5/6/7/8.0 的 BIO：`InternalInputBuffer.inputStream` / `InternalOutputBuffer.outputStream`；

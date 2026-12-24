@@ -75,4 +75,24 @@ class CommandFilterTest {
         String pack = PackerRegistry.getInstance().get(Packers.ScriptEngine).pack(ClassPackerConfig.from(generate));
         System.out.println(pack);
     }
+
+    @Test
+    void rawWebSocketInjectsHeaderMatcher() {
+        ShellConfig shellConfig = ShellConfig.builder()
+                .server(Server.Tomcat)
+                .shellType(ShellType.RAW_WEBSOCKET)
+                .build();
+        CommandConfig commandConfig = CommandConfig.builder()
+                .shellTemplateClassName(CommandRawWebSocket.class.getName())
+                .shellClassName("org.apache.utils.GeneratedCommandRawWebSocket")
+                .paramName("cmd")
+                .headerName("X-Token")
+                .headerValue("secret-token")
+                .build();
+
+        Object shell = ClassUtils.newInstance(new CommandGenerator(shellConfig, commandConfig).getBytes());
+
+        assertEquals("X-Token", ClassUtils.getFieldValue(shell, "headerName"));
+        assertEquals("secret-token", ClassUtils.getFieldValue(shell, "headerValue"));
+    }
 }

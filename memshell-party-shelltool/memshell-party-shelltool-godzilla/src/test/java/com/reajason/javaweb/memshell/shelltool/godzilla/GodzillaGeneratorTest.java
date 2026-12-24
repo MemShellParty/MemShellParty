@@ -43,4 +43,30 @@ class GodzillaGeneratorTest {
         assertEquals(godzillaConfig.getHeaderName(), ClassUtils.getFieldValue(o, "headerName"));
         assertEquals(godzillaConfig.getHeaderValue(), ClassUtils.getFieldValue(o, "headerValue"));
     }
+
+    @Test
+    @SneakyThrows
+    void rawWebSocketInjectsHeaderMatcher() {
+        ShellConfig shellConfig = ShellConfig.builder()
+                .server(Server.Tomcat)
+                .shellTool(ShellTool.Godzilla)
+                .shellType(ShellType.RAW_WEBSOCKET)
+                .targetJreVersion(Opcodes.V1_6)
+                .build();
+        GodzillaConfig godzillaConfig = GodzillaConfig.builder()
+                .shellTemplateClassName(GodzillaRawWebSocket.class.getName())
+                .shellClassName(CommonUtil.generateClassName())
+                .pass("pass")
+                .key("key")
+                .headerName("X-Token")
+                .headerValue("secret-token")
+                .build();
+
+        byte[] bytes = new GodzillaGenerator(shellConfig, godzillaConfig).getBytes();
+        Class<?> loaded = ClassDefiner.defineClass(bytes);
+        Object shell = loaded.getDeclaredConstructor().newInstance();
+
+        assertEquals("X-Token", ClassUtils.getFieldValue(shell, "headerName"));
+        assertEquals("secret-token", ClassUtils.getFieldValue(shell, "headerValue"));
+    }
 }
