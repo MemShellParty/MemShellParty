@@ -105,7 +105,7 @@ public class SpringWebFluxNettyHandlerInjector extends ChannelInitializer<Channe
     }
 
     /**
-     * {@link InvocationHandler} 入口，同时也是 {@link ChannelPipelineConfigurer} 的代理实现。
+     * {@link InvocationHandler} 入口，同时也是 {@code ChannelPipelineConfigurer} 的代理实现。
      */
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
