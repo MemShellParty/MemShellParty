@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [v3.4.0](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.4.0) - 2026-12-27
 
 ### Added
 
@@ -17,6 +17,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 3. Web、桌面端与 REST/MCP 支持动态字节码扩展 checkbox：`ShellConfig.bytecodeExtensions` / `ProbeConfig.bytecodeExtensions` 控制启用项；新增 `GET /api/config/memshell-result-extensions`、`GET /api/config/probe-result-extensions` 与 MCP `memshell_capabilities` 扩展目录
 4. 示例插件新增 `ExampleMemShellResultExtension` 与 `ExampleProbeShellResultExtension`，演示通过 ASM 向注入器与探测马追加标记字段
 5. 将 `ProbeShellResult` 及探测内容配置类型移入 `memshell-party-api`，便于探测马结果扩展仅依赖 API 契约编译
+
+### Fixed
+
+1. 修复 Spring WebMVC 的 `RequestMappingHandlerMapping` 仅从当前上下文查找的问题：改为遍历上下文层级，并支持自定义 bean 名称
+2. 修复 Spring WebFlux 5.0–5.2（Spring Boot 2.0–2.3）注入器兼容性，覆盖 HandlerMethod / HandlerFunction 注册、Netty handler 链定位、WebFilter 链及 `RouterFunctions` 解析器调用；NettyHandler 同时兼容 reactor-netty 0.x 与 1.0+，且生成结果保持单类，避免 Base64 / `defineClass` 打包丢失内部类
+3. 修复 Spring WebFlux WebFilter 注入器体积超过 CVE-2022-22963 8KB 请求头上限的问题
+4. 修复 Tomcat Filter / RawWebSocket 注入的并发发布与上下文发现竞态：兼容 JDK 21 的线程 target 结构，先发布 FilterConfig 再发布映射，在 `ContextFilterMaps` 锁内将映射前插至首位，并在注入失败时允许后续请求重试
+5. 修复 WebLogic 上下文发现期间并发遍历 MBean 映射的问题，兼容 WebLogic 10.3.6 从 URLMapping 解析 filter 名称，并增强 filter 注册流程
+6. 修复 GlassFish 探测马回显写入器在并发请求场景下定位不稳定或写入失败的问题，增加重试和 Selector 请求扫描，并隔离单个异常连接
+7. 修复 RawWebSocket 在宽 URL Pattern 下可能抢占业务 WebSocket 的问题：仅在 `headerName` / `headerValue` 命中时接管握手，其余请求继续原 Filter 链；Command、Godzilla 与 Proxy 同步支持该过滤参数
+8. (WEB) 修复较长自定义字节码扩展 checkbox 标签不换行的问题
+
+### Changed
+
+1. 移除已废弃的 Play Framework 实验靶场配置
+2. Maven 发布 `api`、`core`、`gui-sdk`、`server-all`、`server-servlet`、`server-spring-webmvc`、`server-spring-webflux`、`shelltool-all`、`shelltool-godzilla`、`shelltool-command`、`shelltool-proxy` 3.4.0；未变化的模块保持已有基线，不重复发布
+
+**Full Changelog:** [v3.3.1...v3.4.0](https://github.com/MemShellParty/MemShellParty/compare/v3.3.1...v3.4.0)
 
 ## [v3.3.1](https://github.com/MemShellParty/MemShellParty/releases/tag/v3.3.1) - 2026-12-11
 
