@@ -15,10 +15,15 @@ on:
         description: 'Skip Maven Central publish (version already released)'
         type: boolean
         default: false
+      maven-only:
+        description: 'Publish only to Maven Central and skip distribution jobs'
+        type: boolean
+        default: false
 
 jobs:
   info:
     name: Parse release info
+    if: ${{ inputs.maven-only != true }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.get_version.outputs.version }}
@@ -47,6 +52,7 @@ jobs:
 
   build-jar:
     name: Build Jar
+    if: ${{ inputs.maven-only != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
