@@ -741,7 +741,7 @@ public class ShellAssertion {
                 Matchers.containsString("namespace: ")
 
         ));
-        ShellAssertion.commandIsOk(shellUrl, shellType, paramName, "id");
+        ShellAssertion.commandIsOk(shellUrl, shellType, paramName, "id", commandConfig);
     }
 
     public static void testProbeInject(String url, String server, String shellType, int targetJdkVersion) {
